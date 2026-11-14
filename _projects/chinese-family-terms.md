@@ -14,4 +14,4 @@ seen from your own point of view (我).
 - Switch between simplified and traditional characters, and turn pinyin on or off
 - Cantonese, Hokkien and Teochew variants alongside Mandarin
 
-[Open the chart →]({{ "/chinese-family-terms.html" | relative_url }})
+[Open the chart →]({{ "/mini-sites/chinese-family-terms.html" | relative_url }})
