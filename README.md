@@ -6,7 +6,7 @@ Personal showcase site, built with [Jekyll](https://jekyllrb.com/) on GitHub Pag
 
 - `index.md`: home page
 - `about.md`: about page
-- `_projects/*.md`: one file per project. Copy `example-project.md`, then set
+- `_projects/*.md`: one file per project. Copy an existing one, then set
   `title`, `date` and `summary` in the header.
 
 Push to `main` and GitHub Pages rebuilds the site automatically.
