@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Interactive chart of Chinese family terms: paternal and maternal sides, older and younger, cousins, in-laws, and Cantonese, Hokkien and Teochew variants, with pinyin.">
+<title>Chinese Family Terms</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one wide generational chart (grandparents → grandchildren), paternal left, maternal right, "me" on the centre axis; detail strip above, rules + in-laws below */
+:root{
+  --paper:#F4F6F5; --surface:#FFFFFF; --ink:#1C232B; --muted:#5C6772; --line:#C4CCD1; --band:#EAEEEC;
+  --pat:#2B6A65; --pat-soft:#E2EFEC;
+  --mat:#924569; --mat-soft:#F4E5EC;
+  --me:#B4412D; --me-soft:#F8E4DE;
+  --desc:#45577C; --desc-soft:#E5E9F2;
+  --hanzi:"Noto Serif SC","Songti SC","SimSun",serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#111519; --surface:#1A2026; --ink:#E5E9EC; --muted:#99A3AD; --line:#3A444E; --band:#161B20;
+  --pat:#72B8B0; --pat-soft:#1C3230; --mat:#DA8DB0; --mat-soft:#3A2330;
+  --me:#EC846F; --me-soft:#3E231E; --desc:#A0B3DA; --desc-soft:#212A3A; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#111519; --surface:#1A2026; --ink:#E5E9EC; --muted:#99A3AD; --line:#3A444E; --band:#161B20;
+  --pat:#72B8B0; --pat-soft:#1C3230; --mat:#DA8DB0; --mat-soft:#3A2330;
+  --me:#EC846F; --me-soft:#3E231E; --desc:#A0B3DA; --desc-soft:#212A3A; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5}
+.wrap{max-width:1460px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:28px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+h1{font-family:var(--hanzi);font-weight:700;font-size:clamp(28px,4vw,40px);margin:0;line-height:1.15;text-wrap:balance}
+h1 small{display:block;font-family:var(--sans);font-weight:500;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.lede{max-width:62ch;color:var(--muted);margin:8px 0 0}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--surface)}
+.seg button{border:0;background:none;color:var(--muted);font:500 13px var(--sans);padding:6px 12px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+
+/* detail strip */
+.detail{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:grid;grid-template-columns:auto 1fr;gap:8px 28px;align-items:start;min-height:150px}
+.d-term{display:flex;flex-direction:column;gap:2px;min-width:120px}
+.d-zh{font-family:var(--hanzi);font-size:48px;font-weight:700;line-height:1.1}
+.d-py{font-family:var(--mono);font-size:16px;color:var(--muted)}
+.d-say{margin-top:8px;align-self:flex-start;border:1px solid var(--line);background:none;color:var(--ink);border-radius:999px;font:500 12px var(--sans);padding:5px 12px;cursor:pointer}
+.d-body{display:flex;flex-direction:column;gap:10px;min-width:0}
+.d-rel{font-size:20px;font-weight:600;margin:0;text-wrap:balance}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;font-weight:500;padding:2px 9px;border-radius:999px;background:var(--band);color:var(--muted);letter-spacing:.02em}
+.chip.pat{background:var(--pat-soft);color:var(--pat)} .chip.mat{background:var(--mat-soft);color:var(--mat)}
+.chip.me{background:var(--me-soft);color:var(--me)} .chip.desc{background:var(--desc-soft);color:var(--desc)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 24px;margin:0}
+.facts div{min-width:0} .facts dt{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.facts dd{margin:0}
+.zhi{font-family:var(--hanzi);font-weight:500}
+.pyi{font-family:var(--mono);font-size:.88em;color:var(--muted)}
+.d-note{margin:0;color:var(--ink);max-width:80ch}
+.crumbs{font-size:13px;color:var(--muted)}
+.crumbs b{font-family:var(--hanzi);color:var(--ink);font-weight:500}
+
+/* chart */
+.stage{overflow-x:auto;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.sizer{position:relative}
+.canvas{position:absolute;left:0;top:0;width:1420px;height:890px;transform-origin:0 0}
+.band{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+.band:nth-of-type(even){background:var(--band)}
+.band > span{position:absolute;left:12px;top:8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.band > span b{font-family:var(--hanzi);font-weight:500;letter-spacing:0;margin-right:6px;color:var(--ink);font-size:13px}
+svg.edges{position:absolute;inset:0;width:1420px;height:890px;overflow:visible}
+svg.edges path{fill:none;stroke:var(--line);stroke-width:1.6}
+svg.edges path.wed{stroke:var(--ink);stroke-width:1.4}
+.card{position:absolute;background:var(--surface);border:1.5px solid var(--c);border-radius:10px;padding:6px 8px 8px;display:flex;flex-direction:column;gap:4px}
+.card.pat{--c:var(--pat);--s:var(--pat-soft)} .card.mat{--c:var(--mat);--s:var(--mat-soft)}
+.card.me{--c:var(--me);--s:var(--me-soft)} .card.desc{--c:var(--desc);--s:var(--desc-soft)}
+.card h3{margin:0;flex:none;line-height:1.4;font-size:11px;font-weight:600;color:var(--c);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card h3 .zhi{font-size:12px;margin-right:3px}
+.cells{display:grid;gap:4px}
+.cell{all:unset;box-sizing:border-box;cursor:pointer;border-radius:7px;background:var(--s);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:5px 2px;min-width:0;transition:background .15s,box-shadow .15s}
+.cell:hover{box-shadow:inset 0 0 0 1.5px var(--c)}
+.cell:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.cell .zh{white-space:nowrap;font-family:var(--hanzi);font-weight:700;font-size:21px;line-height:1.15;color:var(--ink)}
+.cell .zh.long{font-size:17px}
+.cell .py{white-space:nowrap;font-family:var(--mono);font-size:10.5px;color:var(--muted);line-height:1.3}
+.cell .en{font-size:10.5px;line-height:1.25;color:var(--muted);margin-top:2px}
+.cell .sp{font-size:10.5px;color:var(--muted);border-top:1px dashed var(--line);margin-top:4px;padding-top:3px;width:90%}
+.cell .sp .zhi{color:var(--ink)}
+.cell.on{box-shadow:inset 0 0 0 1.5px var(--c);background:var(--surface)}
+.cell.sel{background:var(--c);box-shadow:none}
+.cell.sel .zh,.cell.sel .py,.cell.sel .en,.cell.sel .sp,.cell.sel .sp .zhi{color:var(--surface)}
+.cell.sel .sp{border-color:var(--surface)}
+.single .cell{flex:1}
+.single .foot{font-size:11px;color:var(--muted);text-align:center}
+.single .foot .zhi{color:var(--ink);font-size:13px}
+.quad .cells{grid-template-columns:14px 1fr 1fr}
+.quad .lab{writing-mode:vertical-rl;transform:rotate(180deg);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:center}
+.quad .colh{font-size:9.5px;color:var(--muted);text-align:center;letter-spacing:.08em;text-transform:uppercase}
+.axis{display:flex;justify-content:space-between;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:0 4px}
+
+/* sections */
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
+section.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px;min-width:0}
+h2{font-family:var(--hanzi);font-size:22px;margin:0 0 4px;font-weight:700;text-wrap:balance}
+h2 + p{margin:0 0 14px;color:var(--muted);font-size:14px}
+ol.rules{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:14px;counter-reset:r}
+ol.rules li{display:grid;grid-template-columns:56px 1fr;gap:12px;align-items:start}
+ol.rules .key{font-family:var(--hanzi);font-size:30px;font-weight:700;line-height:1;text-align:center;padding:8px 0;border-radius:8px;background:var(--band)}
+ol.rules p{margin:0} ol.rules strong{font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td .zhi{font-size:16px}
+.tscroll{overflow-x:auto}
+.sub{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:16px 0 4px;font-weight:600}
+details summary{cursor:pointer;font-weight:600}
+.dtable td,.dtable th{white-space:nowrap}
+.dtable td:first-child{white-space:normal;min-width:150px;color:var(--muted);font-size:13px}
+.dtable .rom{display:block;font-weight:400;letter-spacing:.02em;text-transform:none;font-size:11px}
+.dtable tr.grp td{background:var(--band);color:var(--ink);font-weight:600;font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding:6px 10px}
+.dtable tr.row{cursor:pointer}
+.dtable tr.row:hover td{background:var(--band)}
+.dtable tr.row.cur td{background:var(--me-soft)}
+.dtable .pyi,.facts .pyi{font-family:var(--sans);font-size:.9em}
+.dtable .alt{display:block;font-size:12px;color:var(--muted)}
+.dfilter{margin:0 0 12px;flex-wrap:wrap}
+.traps{margin:16px 0 0;padding-left:18px;display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));column-gap:32px}
+.traps li{font-size:14px}
+.apy{font-family:var(--sans);font-size:.8em;font-weight:400;color:var(--muted);margin-left:.3em;letter-spacing:0;text-transform:none;font-style:normal}
+.rules .key .apy{display:block;margin:4px 0 0;font-size:12px;line-height:1}
+.cell .sp .apy{display:block;margin:0;font-size:9.5px}
+.cell.sel .apy{color:var(--surface)}
+body.nopin .apy{display:none}
+.band > span .apy{font-size:11px}
+.seg button[aria-pressed="true"] .apy{color:inherit;opacity:.75}
+.single .foot .apy{display:block;margin:0;font-size:10px;line-height:1.2}
+.caveat{font-size:13px;color:var(--muted);margin:12px 0 0}
+@media (max-width:640px){.detail{grid-template-columns:1fr}.d-zh{font-size:40px}}
+@media (prefers-reduced-motion:reduce){.cell{transition:none}}
+</style>
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><small>称谓 chēngwèi · what to call whom</small>Chinese Family Terms</h1>
+      <p class="lede">Every term is from your point of view (我). Chinese splits relatives by side of the family, by whether they are older or younger, and by birth order. Tap any box to see what it means.</p>
+    </div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Pinyin">
+        <button id="b-pyon" aria-pressed="true">Pinyin on</button>
+        <button id="b-pyoff" aria-pressed="false">Off</button>
+      </div>
+      <div class="seg" role="group" aria-label="Script">
+        <button id="b-simp" aria-pressed="true">简体 Simplified</button>
+        <button id="b-trad" aria-pressed="false">繁體 Traditional</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="legend" aria-label="Colour key">
+    <span><i style="background:var(--pat)"></i>Father's side 父系</span>
+    <span><i style="background:var(--mat)"></i>Mother's side 母系</span>
+    <span><i style="background:var(--me)"></i>You and your siblings</span>
+    <span><i style="background:var(--desc)"></i>Younger generations</span>
+  </div>
+
+  <div class="detail" id="detail" aria-live="polite"></div>
+
+  <div class="stage" id="stage"><div class="sizer" id="sizer"><div class="canvas" id="canvas"></div></div></div>
+
+  <div class="grid2">
+    <section class="panel">
+      <h2>Six patterns that decode the chart</h2>
+      <p>Once these click, you can work out most terms yourself.</p>
+      <ol class="rules">
+        <li><div class="key">外</div><p><strong>wài, "outer", marks the mother's side and a daughter's line.</strong> 外公 and 外婆 are Mum's parents, 外孙 is a daughter's son, 外甥 is a sister's son. Traditionally these relatives belonged to another family.</p></li>
+        <li><div class="key">伯</div><p><strong>Dad's brothers split by age against Dad.</strong> Older than your father is 伯伯 bóbo, younger is 叔叔 shūshu. Mum's brothers are all 舅舅 jiùjiu regardless of age.</p></li>
+        <li><div class="key">堂</div><p><strong>堂 táng cousins share your surname.</strong> Only children of Dad's brothers are 堂. Every other cousin (Dad's sisters' and all of Mum's siblings' children) is 表 biǎo.</p></li>
+        <li><div class="key">哥</div><p><strong>Your own generation always shows age relative to you.</strong> 哥 / 姐 are older, 弟 / 妹 younger. Everyday speech has no neutral word for "brother" or "cousin".</p></li>
+        <li><div class="key">大</div><p><strong>Birth order goes in front.</strong> 大 dà for the eldest, then 二 èr, 三 sān, and 小 xiǎo for the youngest: 大伯, 二姨, 三叔, 小舅, 大哥.</p></li>
+        <li><div class="key">太</div><p><strong>Great-grandparents add one more prefix.</strong> In speech put 太 tài before the grandparent word: 太爷爷 tàiyéye, 太奶奶 tàinǎinai, 太外公 tàiwàigōng, 太外婆 tàiwàipó. Formally use 曾 zēng: 曾祖父 zēngzǔfù, 曾祖母 zēngzǔmǔ, and on Mum's side 外曾祖父 wàizēngzǔfù. Going down, a great-grandchild is 曾孙 zēngsūn. Past this point the formal terms get complicated, so families just say 太 plus whatever they call the grandparent.</p></li>
+      </ol>
+    </section>
+
+    <section class="panel">
+      <h2>Marrying in: in-laws</h2>
+      <p>Which word you use depends on whether you are the husband or the wife.</p>
+      <div class="tscroll"><table>
+        <thead><tr><th>Relation</th><th>Husband says</th><th>Wife says</th></tr></thead>
+        <tbody id="inlaws"></tbody>
+      </table></div>
+      <div class="sub">Next generation and beyond</div>
+      <div class="tscroll"><table><tbody id="further"></tbody></table></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>Dialect terms: Cantonese, Hokkien, Teochew</h2>
+    <p>In Singapore many families use a southern dialect at home, so the same relative can have a different name in each household. Tap a row to select that person on the chart.</p>
+    <div class="dfilter seg" role="group" aria-label="Filter dialect rows" id="dfilter"></div>
+    <div class="tscroll"><table class="dtable">
+      <thead><tr><th>Relation</th><th>Mandarin</th><th>Cantonese <span class="rom">Jyutping</span></th><th>Hokkien <span class="rom">Pe̍h-ōe-jī</span></th><th>Teochew <span class="rom">approx. Peng'im</span></th></tr></thead>
+      <tbody id="dialect"></tbody>
+    </table></div>
+    <ul class="traps">
+      <li><strong>公公 / 婆婆</strong> are Mum's parents in Cantonese, but a wife's parents-in-law in Mandarin.</li>
+      <li><strong>奶奶</strong> is Dad's mother in Mandarin, but in Cantonese a wife also calls her husband's mother 奶奶 (naai4 naai2).</li>
+      <li><strong>Hokkien and Teochew drop the Mandarin reduplication</strong> and put 阿 a- in front instead: <span class="nopy">阿伯 a-peh, 阿叔 a-chek, 阿姑 a-ko͘, 阿舅 a-kū, 阿姨 a-î</span> (Hokkien).</li>
+      <li><strong>Father's older brother's wife</strong> is 阿姆 (a-ḿ) in Hokkien and Teochew, a word Mandarin doesn't use this way.</li>
+      <li><strong>Hokkien and Teochew use one word for all great-grandparents</strong>, <span class="nopy">阿祖 a-chó͘</span>, where Mandarin and Cantonese add 太 to the grandparent word.</li>
+      <li><strong>Hokkien calls nephews and nieces 孫仔 (sun-á)</strong>, the same root as grandchild.</li>
+      <li><strong>Some traditional Teochew families have children call their mother <span class="nopy">阿姨 a-i</span> or <span class="nopy">阿嬸 a-zim</span></strong> rather than <span class="nopy">阿母 a-bhou</span>.</li>
+    </ul>
+    <p class="caveat">Words and pronunciations vary by family, region and generation, and Singapore usage often mixes dialects. Hokkien is given in Pe̍h-ōe-jī with tones. Teochew is shown as a simplified Peng'im spelling without tone numbers, and a dash means there is no single common form. Ask the elders in your family what they say.</p>
+  </section>
+
+  <div class="grid2">
+    <section class="panel">
+      <h2>All terms as a list</h2>
+      <p>The chart as a plain list, easier to read on a phone.</p>
+      <details><summary>Show list</summary><div class="tscroll"><table><tbody id="list"></tbody></table></div></details>
+    </section>
+  </div>
+</div>
+
+<script>
+// ---------- data ----------
+// zh, t (traditional, only if different), py, en (short), rel (full), side, age, formal, spouse, note, path
+const P = {
+  yeye:{zh:"爷爷",t:"爺爺",py:"yéye",en:"Grandpa",rel:"Father's father",side:"pat",formal:["祖父","","zǔfù"],note:"Hokkien families often say 阿公 (a-kong); Cantonese 爺爺 (je4 je2).",path:["baba"]},
+  nainai:{zh:"奶奶",py:"nǎinai",en:"Grandma",rel:"Father's mother",side:"pat",formal:["祖母","","zǔmǔ"],note:"Hokkien: 阿嬤 (a-má). Cantonese: 嫲嫲 (maa4 maa4).",path:["baba"]},
+  waigong:{zh:"外公",py:"wàigōng",en:"Grandpa",rel:"Mother's father",side:"mat",formal:["外祖父","","wàizǔfù"],note:"In northern China usually 姥爷 lǎoye. Cantonese: 公公 (gung1 gung1).",path:["mama"]},
+  waipo:{zh:"外婆",py:"wàipó",en:"Grandma",rel:"Mother's mother",side:"mat",formal:["外祖母","","wàizǔmǔ"],note:"In northern China usually 姥姥 lǎolao. Cantonese: 婆婆 (po4 po2). In Mandarin 婆婆 means a wife's mother-in-law, so be careful.",path:["mama"]},
+
+  gugu:{zh:"姑姑",py:"gūgu",en:"Dad's sister",rel:"Father's sister, older or younger",side:"pat",age:"Older or younger than Dad",formal:["姑母","","gūmǔ"],spouse:["姑父","","gūfu"],note:"The core term has no age split. Some families say 姑妈 gūmā for an older or married aunt. Birth order: 大姑, 二姑, 小姑.",path:["baba"]},
+  bobo:{zh:"伯伯",py:"bóbo",en:"Dad's older brother",rel:"Father's older brother",side:"pat",age:"Older than Dad",formal:["伯父","","bófù"],spouse:["伯母","","bómǔ"],note:"伯 always means older than your father. Birth order: 大伯 dàbó, 二伯 èrbó. 伯伯 is also a polite way to address any man older than your parents.",path:["baba"]},
+  shushu:{zh:"叔叔",py:"shūshu",en:"Dad's younger brother",rel:"Father's younger brother",side:"pat",age:"Younger than Dad",formal:["叔父","","shūfù"],spouse:["婶婶","嬸嬸","shěnshen"],note:"叔 always means younger than your father: 三叔, 小叔. Children also call any friendly man of their parents' age 叔叔.",path:["baba"]},
+  baba:{zh:"爸爸",py:"bàba",en:"Dad",rel:"Father",side:"pat",formal:["父亲","父親","fùqīn"],note:"Short form 爸. When speaking about him formally, use 父亲.",path:[]},
+  mama:{zh:"妈妈",t:"媽媽",py:"māma",en:"Mum",rel:"Mother",side:"mat",formal:["母亲","母親","mǔqīn"],note:"Short form 妈. When speaking about her formally, use 母亲.",path:[]},
+  jiujiu:{zh:"舅舅",py:"jiùjiu",en:"Mum's brother",rel:"Mother's brother, older or younger",side:"mat",age:"Older or younger than Mum",formal:["舅父","","jiùfù"],spouse:["舅妈","舅媽","jiùmā"],note:"One word for older and younger brothers alike. Tell them apart with birth order: 大舅, 二舅, 小舅.",path:["mama"]},
+  yima:{zh:"姨妈",t:"姨媽",py:"yímā",en:"Mum's older sister",rel:"Mother's older sister",side:"mat",age:"Older than Mum",formal:["姨母","","yímǔ"],spouse:["姨父","","yífu"],note:"Usage varies: many families say 姨妈 for Mum's older sisters and 小姨 for younger ones, others use 阿姨 āyí or 大姨, 二姨 for all of them. 阿姨 also means any woman your mother's age.",path:["mama"]},
+  xiaoyi:{zh:"小姨",py:"xiǎoyí",en:"Mum's younger sister",rel:"Mother's younger sister",side:"mat",age:"Younger than Mum",formal:["姨母","","yímǔ"],spouse:["姨父","","yífu"],note:"小 marks the youngest or a younger sister. Her husband is 姨父, sometimes 小姨父.",path:["mama"]},
+
+  gege:{zh:"哥哥",py:"gēge",en:"older brother",rel:"Older brother",side:"me",age:"Older than you",formal:["兄","","xiōng"],spouse:["嫂子","","sǎozi"],note:"Birth order: 大哥, 二哥. 哥 alone is also a casual way to address an older male friend.",path:[]},
+  jiejie:{zh:"姐姐",py:"jiějie",en:"older sister",rel:"Older sister",side:"me",age:"Older than you",formal:["姊","","zǐ"],spouse:["姐夫","","jiěfu"],note:"Birth order: 大姐, 二姐.",path:[]},
+  wo:{zh:"我",py:"wǒ",en:"me",rel:"You",side:"me",note:"Every term on this chart is from this point of view. Your parents' brothers and sisters, your cousins and your nieces all get named relative to you.",spouse:["妻子 / 丈夫","","qīzi / zhàngfu"],path:[]},
+  didi:{zh:"弟弟",py:"dìdi",en:"younger brother",rel:"Younger brother",side:"me",age:"Younger than you",formal:["弟","","dì"],spouse:["弟媳","","dìxí"],note:"His wife is also called 弟妹 dìmèi.",path:[]},
+  meimei:{zh:"妹妹",py:"mèimei",en:"younger sister",rel:"Younger sister",side:"me",age:"Younger than you",formal:["妹","","mèi"],spouse:["妹夫","","mèifu"],note:"Birth order: 大妹, 小妹.",path:[]},
+
+  tangge:{zh:"堂哥",py:"tánggē",en:"older male cousin",rel:"Son of Dad's brother, older than you",side:"pat",age:"Older than you",note:"堂 means 'same hall': these cousins carry your family surname.",path:["baba","bobo|shushu"]},
+  tangjie:{zh:"堂姐",py:"tángjiě",en:"older female cousin",rel:"Daughter of Dad's brother, older than you",side:"pat",age:"Older than you",note:"堂 means 'same hall': these cousins carry your family surname.",path:["baba","bobo|shushu"]},
+  tangdi:{zh:"堂弟",py:"tángdì",en:"younger male cousin",rel:"Son of Dad's brother, younger than you",side:"pat",age:"Younger than you",note:"堂 means 'same hall': these cousins carry your family surname.",path:["baba","bobo|shushu"]},
+  tangmei:{zh:"堂妹",py:"tángmèi",en:"younger female cousin",rel:"Daughter of Dad's brother, younger than you",side:"pat",age:"Younger than you",note:"堂 means 'same hall': these cousins carry your family surname.",path:["baba","bobo|shushu"]},
+
+  pbg:{zh:"表哥",py:"biǎogē",en:"older male cousin",rel:"Son of Dad's sister, older than you",side:"pat",age:"Older than you",note:"表 means 'outer': this cousin has a different surname, because the family line runs through a woman.",path:["baba","gugu"]},
+  pbj:{zh:"表姐",py:"biǎojiě",en:"older female cousin",rel:"Daughter of Dad's sister, older than you",side:"pat",age:"Older than you",note:"表 means 'outer': this cousin has a different surname, because the family line runs through a woman.",path:["baba","gugu"]},
+  pbd:{zh:"表弟",py:"biǎodì",en:"younger male cousin",rel:"Son of Dad's sister, younger than you",side:"pat",age:"Younger than you",note:"表 means 'outer': this cousin has a different surname, because the family line runs through a woman.",path:["baba","gugu"]},
+  pbm:{zh:"表妹",py:"biǎomèi",en:"younger female cousin",rel:"Daughter of Dad's sister, younger than you",side:"pat",age:"Younger than you",note:"表 means 'outer': this cousin has a different surname, because the family line runs through a woman.",path:["baba","gugu"]},
+  mbg:{zh:"表哥",py:"biǎogē",en:"older male cousin",rel:"Son of any of Mum's siblings, older than you",side:"mat",age:"Older than you",note:"All cousins on Mum's side are 表, whether through her brothers or her sisters.",path:["mama","jiujiu|yima|xiaoyi"]},
+  mbj:{zh:"表姐",py:"biǎojiě",en:"older female cousin",rel:"Daughter of any of Mum's siblings, older than you",side:"mat",age:"Older than you",note:"All cousins on Mum's side are 表, whether through her brothers or her sisters.",path:["mama","jiujiu|yima|xiaoyi"]},
+  mbd:{zh:"表弟",py:"biǎodì",en:"younger male cousin",rel:"Son of any of Mum's siblings, younger than you",side:"mat",age:"Younger than you",note:"All cousins on Mum's side are 表, whether through her brothers or her sisters.",path:["mama","jiujiu|yima|xiaoyi"]},
+  mbm:{zh:"表妹",py:"biǎomèi",en:"younger female cousin",rel:"Daughter of any of Mum's siblings, younger than you",side:"mat",age:"Younger than you",note:"All cousins on Mum's side are 表, whether through her brothers or her sisters.",path:["mama","jiujiu|yima|xiaoyi"]},
+
+  zhizi:{zh:"侄子",t:"姪子",py:"zhízi",en:"nephew",rel:"Your brother's son",side:"desc",note:"侄 is for a brother's children, who share your surname. A sister's children are 外甥.",path:["gege|didi"]},
+  zhinv:{zh:"侄女",t:"姪女",py:"zhínǚ",en:"niece",rel:"Your brother's daughter",side:"desc",note:"侄 is for a brother's children, who share your surname. A sister's children are 外甥女.",path:["gege|didi"]},
+  erzi:{zh:"儿子",t:"兒子",py:"érzi",en:"son",rel:"Your son",side:"desc",spouse:["儿媳","兒媳","érxí"],note:"His wife, your daughter-in-law, is 儿媳 or 媳妇 xífu.",path:["wo"]},
+  nver:{zh:"女儿",t:"女兒",py:"nǚ'ér",en:"daughter",rel:"Your daughter",side:"desc",spouse:["女婿","","nǚxu"],note:"Her husband, your son-in-law, is 女婿.",path:["wo"]},
+  waisheng:{zh:"外甥",py:"wàisheng",en:"nephew",rel:"Your sister's son",side:"desc",note:"外 again: the line runs through your sister into another family.",path:["jiejie|meimei"]},
+  waishengnv:{zh:"外甥女",py:"wàishengnǚ",en:"niece",rel:"Your sister's daughter",side:"desc",note:"外 again: the line runs through your sister into another family.",path:["jiejie|meimei"]},
+  sunzi:{zh:"孙子",t:"孫子",py:"sūnzi",en:"grandson",rel:"Your son's son",side:"desc",note:"He calls you 爷爷 or 奶奶.",path:["wo","erzi"]},
+  sunnv:{zh:"孙女",t:"孫女",py:"sūnnǚ",en:"granddaughter",rel:"Your son's daughter",side:"desc",note:"She calls you 爷爷 or 奶奶.",path:["wo","erzi"]},
+  waisun:{zh:"外孙",t:"外孫",py:"wàisūn",en:"grandson",rel:"Your daughter's son",side:"desc",note:"He calls you 外公 or 外婆.",path:["wo","nver"]},
+  waisunnv:{zh:"外孙女",t:"外孫女",py:"wàisūnnǚ",en:"granddaughter",rel:"Your daughter's daughter",side:"desc",note:"She calls you 外公 or 外婆.",path:["wo","nver"]},
+};
+
+const W=1420, H=890;
+const C = [
+  {type:"pair",side:"pat",x:274,y:44,w:148,h:96,title:"Dad's parents",cells:["yeye","nainai"]},
+  {type:"pair",side:"mat",x:998,y:44,w:148,h:96,title:"Mum's parents",cells:["waigong","waipo"]},
+  {type:"single",side:"pat",x:30,y:206,cells:["gugu"]},
+  {type:"single",side:"pat",x:196,y:206,cells:["bobo"]},
+  {type:"single",side:"pat",x:362,y:206,cells:["shushu"]},
+  {type:"single",side:"pat",x:558,y:206,cells:["baba"]},
+  {type:"single",side:"mat",x:738,y:206,cells:["mama"]},
+  {type:"single",side:"mat",x:934,y:206,cells:["jiujiu"]},
+  {type:"single",side:"mat",x:1100,y:206,cells:["yima"]},
+  {type:"single",side:"mat",x:1266,y:206,cells:["xiaoyi"]},
+  {type:"quad",side:"pat",x:4,y:392,w:184,h:170,title:["表","biǎo · via Dad's sister"],cells:["pbg","pbj","pbd","pbm"]},
+  {type:"quad",side:"pat",x:249,y:392,w:184,h:170,title:["堂","táng · via Dad's brothers"],cells:["tangge","tangjie","tangdi","tangmei"]},
+  {type:"sibs",side:"me",x:529,y:392,w:362,h:156,title:["兄弟姐妹","siblings"],cells:["gege","jiejie","wo","didi","meimei"]},
+  {type:"quad",side:"mat",x:1070,y:392,w:184,h:170,title:["表","biǎo · via Mum's siblings"],cells:["mbg","mbj","mbd","mbm"]},
+  {type:"pair",side:"desc",x:466,y:602,w:148,h:96,title:"Brothers' children",cells:["zhizi","zhinv"]},
+  {type:"pair",side:"desc",x:636,y:602,w:148,h:96,title:"Your children",cells:["erzi","nver"]},
+  {type:"pair",side:"desc",x:800,y:602,w:160,h:96,title:"Sisters' children",cells:["waisheng","waishengnv"]},
+  {type:"pair",side:"desc",x:566,y:762,w:148,h:96,title:"Son's children",cells:["sunzi","sunnv"]},
+  {type:"pair",side:"desc",x:740,y:762,w:160,h:96,title:"Daughter's children",cells:["waisun","waisunnv"]},
+];
+C.forEach(c=>{ if(c.type==="single"){c.w=124;c.h=132;} });
+
+const bands=[[0,170,"祖辈","Grandparents"],[170,350,"父辈","Parents' generation"],[350,570,"同辈","Your generation"],[570,730,"子辈","Children"],[730,H,"孙辈","Grandchildren"]];
+
+// elbow edges [x1,y1,x2,y2,ymid]
+const E=[];
+const pc=[92,258,424,620], mc=[800,996,1162,1328];
+pc.forEach(x=>E.push([348,140,x,206,176]));
+mc.forEach(x=>E.push([1072,140,x,206,176]));
+E.push([92,338,92,392,365]);
+E.push([258,338,341,392,365]); E.push([424,338,341,392,365]);
+[996,1162,1328].forEach(x=>E.push([x,338,1162,392,365]));
+E.push([710,266,710,392,330]);
+E.push([620,548,540,602,576]); E.push([710,548,710,602,576]); E.push([800,548,880,602,576]);
+E.push([677,698,640,762,730]); E.push([747,698,820,762,730]);
+
+// ---------- pinyin annotation ----------
+const PYD={
+"爷爷":"yéye","爺爺":"yéye","奶奶":"nǎinai","爸爸":"bàba","妈妈":"māma","媽媽":"māma","哥哥":"gēge","姐姐":"jiějie","弟弟":"dìdi","妹妹":"mèimei",
+"叔叔":"shūshu","伯伯":"bóbo","姑姑":"gūgu","舅舅":"jiùjiu","婶婶":"shěnshen","嬸嬸":"shěnshen","姥姥":"lǎolao","姥爷":"lǎoye","姥爺":"lǎoye",
+"公公":"gōnggong","婆婆":"pópo","嫂子":"sǎozi","嫂嫂":"sǎosao","姐夫":"jiěfu","妹夫":"mèifu","姑父":"gūfu","姨父":"yífu","小姨父":"xiǎoyífu",
+"儿子":"érzi","兒子":"érzi","孙子":"sūnzi","孫子":"sūnzi","侄子":"zhízi","姪子":"zhízi","女儿":"nǚ'ér","女兒":"nǚ'ér","侄女":"zhínǚ","姪女":"zhínǚ",
+"外甥":"wàisheng","外甥女":"wàishengnǚ","孙女":"sūnnǚ","孫女":"sūnnǚ","外孙":"wàisūn","外孫":"wàisūn","外孙女":"wàisūnnǚ","外孫女":"wàisūnnǚ",
+"女婿":"nǚxu","亲家":"qìngjia","親家":"qìngjia","丈人":"zhàngren","丈母娘":"zhàngmuniáng","丈夫":"zhàngfu","妻子":"qīzi","老婆":"lǎopo","老公":"lǎogōng",
+"媳妇":"xífu","媳婦":"xífu","儿媳":"érxí","兒媳":"érxí","弟媳":"dìxí","弟妹":"dìmèi","大伯子":"dàbǎizi","小叔子":"xiǎoshūzi",
+"大舅子":"dàjiùzi","小舅子":"xiǎojiùzi","大姨子":"dàyízi","小姨子":"xiǎoyízi","大姑子":"dàgūzi","小姑子":"xiǎogūzi",
+"太爷爷":"tàiyéye","太爺爺":"tàiyéye","太奶奶":"tàinǎinai","称谓":"chēngwèi","稱謂":"chēngwèi","父亲":"fùqīn","父親":"fùqīn","母亲":"mǔqīn","母親":"mǔqīn",
+"配偶":"pèi'ǒu","兄弟姐妹":"xiōngdì jiěmèi","兄弟":"xiōngdì","姐妹":"jiěmèi","父系":"fùxì","母系":"mǔxì","祖辈":"zǔbèi","父辈":"fùbèi","同辈":"tóngbèi",
+"子辈":"zǐbèi","孙辈":"sūnbèi","孫輩":"sūnbèi","祖輩":"zǔbèi","父輩":"fùbèi","同輩":"tóngbèi","子輩":"zǐbèi","简体":"jiǎntǐ","繁體":"fántǐ",
+"阿姨":"āyí","姨妈":"yímā","姨媽":"yímā","姑妈":"gūmā","姑媽":"gūmā","舅妈":"jiùmā","舅媽":"jiùmā","小姨":"xiǎoyí","大姨":"dàyí","二姨":"èryí",
+"大伯":"dàbó","二伯":"èrbó","三叔":"sānshū","小叔":"xiǎoshū","大哥":"dàgē","二哥":"èrgē","大姐":"dàjiě","二姐":"èrjiě","大妹":"dàmèi","小妹":"xiǎomèi",
+"大舅":"dàjiù","二舅":"èrjiù","小舅":"xiǎojiù","大姑":"dàgū","二姑":"èrgū","小姑":"xiǎogū","伯母":"bómǔ","伯父":"bófù","叔父":"shūfù","舅父":"jiùfù","舅母":"jiùmǔ",
+"姑母":"gūmǔ","姨母":"yímǔ","外公":"wàigōng","外婆":"wàipó","祖父":"zǔfù","祖母":"zǔmǔ","外祖父":"wàizǔfù","外祖母":"wàizǔmǔ","曾祖父":"zēngzǔfù","曾祖母":"zēngzǔmǔ",
+"曾孙":"zēngsūn","曾孫":"zēngsūn","岳父":"yuèfù","岳母":"yuèmǔ","堂哥":"tánggē","堂姐":"tángjiě","堂弟":"tángdì","堂妹":"tángmèi",
+"表哥":"biǎogē","表姐":"biǎojiě","表弟":"biǎodì","表妹":"biǎomèi","表姊":"biǎozǐ",
+"丈":"zhàng","三":"sān","个":"gè","個":"gè","二":"èr","亲":"qīn","親":"qīn","人":"rén","仔":"zǎi","们":"men","們":"men","会":"huì","會":"huì","伯":"bó",
+"体":"tǐ","體":"tǐ","佬":"lǎo","侄":"zhí","姪":"zhí","偶":"ǒu","儿":"ér","兒":"ér","兄":"xiōng","公":"gōng","叔":"shū","同":"tóng","哥":"gē","囝":"jiǎn",
+"堂":"táng","外":"wài","大":"dà","太":"tài","夫":"fū","女":"nǚ","奶":"nǎi","妇":"fù","婦":"fù","妈":"mā","媽":"mā","妗":"jìn","妹":"mèi","妻":"qī","姆":"mǔ",
+"姊":"zǐ","姐":"jiě","姑":"gū","姥":"lǎo","姨":"yí","姿":"zī","娘":"niáng","婆":"pó","婶":"shěn","嬸":"shěn","婿":"xù","媳":"xí","嫂":"sǎo","嫲":"má",
+"嬤":"mó","嬷":"mó","子":"zǐ","孙":"sūn","孫":"sūn","官":"guān","家":"jiā","小":"xiǎo","岳":"yuè","弟":"dì","我":"wǒ","曾":"zēng","某":"mǒu","查":"chá",
+"母":"mǔ","父":"fù","爷":"yé","爺":"yé","爸":"bà","祖":"zǔ","称":"chēng","简":"jiǎn","系":"xì","細":"xì","繁":"fán","老":"lǎo","舅":"jiù","表":"biǎo",
+"谓":"wèi","豆":"dòu","辈":"bèi","这":"zhè","這":"zhè","配":"pèi","阿":"ā"};
+function pyRun(run){
+  const out=[];let i=0;
+  while(i<run.length){
+    let hit=null;
+    for(let L=Math.min(5,run.length-i);L>=1;L--){const wd=run.substr(i,L);if(PYD[wd]){hit=[wd,PYD[wd]];break;}}
+    if(hit){out.push(hit[1]);i+=hit[0].length;}else i++;
+  }
+  return out.join(" ");
+}
+const HANRE=/[\u3400-\u9fff]+/g;
+// already romanized right after? (pinyin with tone mark, Jyutping digits, or Hokkien/Teochew hyphenated spelling)
+const ROMRE=/^\s*\(?\s*[^\s,.;:()]*?([0-9\u00C0-\u024F\u0300-\u036F\u1E00-\u1EFF]|[a-z]-[a-z])/i;
+function annotate(root){
+  if(!root) return;
+  const nodes=[];
+  const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode(n){
+    if(!/[\u3400-\u9fff]/.test(n.data)) return NodeFilter.FILTER_REJECT;
+    const e=n.parentElement;
+    if(!e||e.closest(".nopy,.pyi,.apy,.zh,.d-zh,.d-py,.alt,script,style,title")) return NodeFilter.FILTER_REJECT;
+    if(e.classList.contains("zhi")&&e.nextElementSibling&&e.nextElementSibling.classList.contains("pyi")) return NodeFilter.FILTER_REJECT;
+    return NodeFilter.FILTER_ACCEPT;}});
+  while(tw.nextNode()) nodes.push(tw.currentNode);
+  nodes.forEach(n=>{
+    const t=n.data, frag=document.createDocumentFragment(); let last=0, m;
+    HANRE.lastIndex=0;
+    while((m=HANRE.exec(t))){
+      const end=m.index+m[0].length;
+      frag.appendChild(document.createTextNode(t.slice(last,end)));
+      let after=t.slice(end);
+      if(!after.trim()){const nx=n.parentElement.nextSibling; if(n.parentElement!==root&&!n.nextSibling&&nx) after=nx.textContent||"";}
+      const py=pyRun(m[0]);
+      if(py&&!ROMRE.test(after)){const sp=document.createElement("span");sp.className="apy";sp.textContent=py;frag.appendChild(sp);}
+      last=end;
+    }
+    frag.appendChild(document.createTextNode(t.slice(last)));
+    n.replaceWith(frag);
+  });
+}
+
+// ---------- rendering ----------
+let trad=false, sel="bobo";
+const z = p => trad && p.t ? p.t : p.zh;
+const zf = a => a ? (trad && a[1] ? a[1] : a[0]) : "";
+const esc = s => String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+// note text may contain simplified chars; convert the handful that differ when in traditional mode
+const T2={"爷":"爺","妈":"媽","婶":"嬸","儿":"兒","孙":"孫","侄":"姪","亲":"親","们":"們","阿嬷":"阿嬤","岳":"岳","丈":"丈","娘":"娘","妇":"婦","这":"這","个":"個","会":"會"};
+const tx = s => trad ? s.replace(/阿嬷/g,"阿嬤").replace(/[爷妈婶儿孙侄亲们妇这个会]/g,c=>T2[c]||c) : s;
+
+function cellHTML(id,opts={}){
+  const p=P[id];
+  let h=`<button class="cell" data-id="${id}" aria-label="${esc(z(p))} ${esc(p.py)}, ${esc(p.rel)}"><span class="zh${z(p).length>2?" long":""}">${esc(z(p))}</span><span class="py">${esc(p.py)}</span>`;
+  if(opts.en) h+=`<span class="en">${esc(p.en)}</span>`;
+  if(opts.sp) h+=`<span class="sp">${p.spouse?`<span class="zhi">${esc(id==="wo"?"配偶":zf(p.spouse))}</span>`:"&nbsp;"}</span>`;
+  return h+`</button>`;
+}
+
+function render(){
+  const cv=document.getElementById("canvas");
+  let h="";
+  bands.forEach(([a,b,zh,en])=>{h+=`<div class="band" style="top:${a}px;height:${b-a}px"><span><b>${tx(zh)}</b>${en}</span></div>`;});
+  h+=`<svg class="edges" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+  E.forEach(([x1,y1,x2,y2,m])=>{h+=`<path d="M${x1} ${y1}V${m}H${x2}V${y2}"/>`;});
+  h+=`<path class="wed" d="M682 262H738M682 270H738"/></svg>`;
+  C.forEach(c=>{
+    const st=`left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px`;
+    if(c.type==="single"){
+      const p=P[c.cells[0]];
+      h+=`<div class="card single ${c.side}" style="${st}">${cellHTML(c.cells[0],{en:true})}<div class="foot">${p.spouse?`spouse <span class="zhi">${esc(zf(p.spouse))}</span>`:(c.cells[0]==="baba"?"married to Mum":"married to Dad")}</div></div>`;
+    } else if(c.type==="pair"){
+      h+=`<div class="card pair ${c.side}" style="${st}"><h3>${c.title}</h3><div class="cells" style="grid-template-columns:1fr 1fr;flex:1">${c.cells.map(i=>cellHTML(i)).join("")}</div></div>`;
+    } else if(c.type==="quad"){
+      const [a,b,d,e]=c.cells;
+      h+=`<div class="card quad ${c.side}" style="${st}"><h3><span class="zhi">${c.title[0]}</span>${c.title[1]}</h3><div class="cells" style="flex:1;grid-template-rows:auto 1fr 1fr"><span></span><span class="colh">male</span><span class="colh">female</span><span class="lab">older</span>${cellHTML(a)}${cellHTML(b)}<span class="lab">younger</span>${cellHTML(d)}${cellHTML(e)}</div></div>`;
+    } else {
+      h+=`<div class="card sibs ${c.side}" style="${st}"><h3><span class="zhi">${tx(c.title[0])}</span>${c.title[1]}</h3><div class="axis"><span>← older than you</span><span>younger than you →</span></div><div class="cells" style="grid-template-columns:repeat(5,1fr);flex:1">${c.cells.map(i=>cellHTML(i,{sp:true})).join("")}</div></div>`;
+    }
+  });
+  cv.innerHTML=h; annotate(cv);
+  cv.querySelectorAll(".cell").forEach(b=>b.addEventListener("click",()=>{sel=b.dataset.id;mark();detail();tables();}));
+  mark(); detail(); tables(); fit();
+}
+
+function pathIds(id){ return P[id].path.flatMap(s=>s.split("|")); }
+function mark(){
+  const on=new Set(pathIds(sel));
+  document.querySelectorAll(".cell").forEach(b=>{
+    b.classList.toggle("sel",b.dataset.id===sel);
+    b.classList.toggle("on",on.has(b.dataset.id));
+  });
+}
+const sideLabel={pat:["pat","Father's side 父系"],mat:["mat","Mother's side 母系"],me:["me","Your generation"],desc:["desc","Younger generation"]};
+function detail(){
+  const p=P[sel], d=document.getElementById("detail");
+  const crumbs=["我",...p.path.map(s=>s.split("|").map(i=>z(P[i])).join(" / ")),sel==="wo"?null:z(p)].filter(Boolean);
+  const [sc,sl]=sideLabel[p.side];
+  const facts=[];
+  if(p.formal) facts.push(["Formal / written",`<span class="zhi">${esc(zf(p.formal))}</span> <span class="pyi">${p.formal[2]}</span>`]);
+  if(p.spouse) facts.push([sel==="wo"?"Your spouse":"Their spouse",`<span class="zhi">${esc(zf(p.spouse))}</span> <span class="pyi">${p.spouse[2]}</span>`]);
+  const dr=DMAP[sel], ds=DMAP[sel+":sp"];
+  if(dr) [["Cantonese",3],["Hokkien",4],["Teochew",5]].forEach(([n,i])=>{ if(dr[i][0]!=="—") facts.push([n,`<span class="zhi">${esc(dr[i][0])}</span> <span class="pyi">${esc(dr[i][1])}</span>${ds?` <span class="pyi">· spouse</span> <span class="zhi nopy">${esc(ds[i][0])}</span> <span class="pyi">${esc(ds[i][1])}</span>`:""}`]); });
+  if(p.t) facts.push([trad?"Simplified":"Traditional",`<span class="zhi">${trad?p.zh:p.t}</span>`]);
+  d.innerHTML=`<div class="d-term"><div class="d-zh" lang="${trad?"zh-Hant":"zh-Hans"}">${esc(z(p))}</div><div class="d-py">${esc(p.py)}</div>${"speechSynthesis" in window?`<button class="d-say" id="say">▶ Hear it</button>`:""}</div>
+  <div class="d-body"><p class="d-rel">${esc(p.rel)}</p>
+  <div class="chips"><span class="chip ${sc}">${sl}</span>${p.age?`<span class="chip">${esc(p.age)}</span>`:""}</div>
+  ${facts.length?`<dl class="facts">${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`:""}
+  <p class="d-note">${esc(tx(p.note))}</p>
+  <div class="crumbs">Path: ${crumbs.map(c=>`<b>${esc(c)}</b>`).join(" → ")}</div></div>`;
+  annotate(d);
+  const s=document.getElementById("say");
+  if(s) s.onclick=()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(z(p));u.lang=trad?"zh-TW":"zh-CN";u.rate=.8;speechSynthesis.speak(u);}catch(e){}};
+}
+
+const INLAW=[
+  ["Spouse's father",["岳父","","yuèfù"],["公公","","gōnggong"]],
+  ["Spouse's mother",["岳母","","yuèmǔ"],["婆婆","","pópo"]],
+  ["Spouse's older brother",["大舅子","","dàjiùzi"],["大伯子","","dàbǎizi"]],
+  ["Spouse's younger brother",["小舅子","","xiǎojiùzi"],["小叔子","","xiǎoshūzi"]],
+  ["Spouse's older sister",["大姨子","","dàyízi"],["大姑子","","dàgūzi"]],
+  ["Spouse's younger sister",["小姨子","","xiǎoyízi"],["小姑子","","xiǎogūzi"]],
+];
+const FURTHER=[
+  [["女婿","","nǚxu"],"Son-in-law"],[["儿媳","兒媳","érxí"],"Daughter-in-law"],
+  [["亲家","親家","qìngjia"],"Your child's parents-in-law"],
+  [["太爷爷","太爺爺","tàiyéye"],"Great-grandfather (Dad's side); formal 曾祖父 zēngzǔfù"],
+  [["太奶奶","","tàinǎinai"],"Great-grandmother (Dad's side); formal 曾祖母 zēngzǔmǔ"],
+  [["太外公","","tàiwàigōng"],"Great-grandfather (Mum's side); formal 外曾祖父 wàizēngzǔfù"],
+  [["太外婆","","tàiwàipó"],"Great-grandmother (Mum's side); formal 外曾祖母 wàizēngzǔmǔ"],
+  [["曾孙","曾孫","zēngsūn"],"Great-grandchild"],
+];
+// [key(P id or label), relation, mandarin [zh,trad,py] (if not in P), cantonese, hokkien, teochew]; each dialect: [chars, romanization, extra?]
+const DG=[
+ ["Grandparents",[
+  ["yeye","Dad's father",null,["阿爺","aa3 je4","also 爺爺 je4 je2"],["阿公","a-kong"],["阿公","a-gong"]],
+  ["nainai","Dad's mother",null,["阿嫲","aa3 maa4","also 嫲嫲 maa4 maa4"],["阿嬤","a-má"],["阿嬤","a-ma"]],
+  ["waigong","Mum's father",null,["公公","gung1 gung1","also 阿公 aa3 gung1"],["外公","gōa-kong"],["外公","ghua-gong"]],
+  ["waipo","Mum's mother",null,["婆婆","po4 po2","also 阿婆 aa3 po4"],["外嬤","gōa-má"],["外嬤","ghua-ma"]],
+ ]],
+ ["Great-grandparents",[
+  ["gg:1","Dad's grandfather",["太爷爷","太爺爺","tàiyéye"],["太公","taai3 gung1"],["阿祖","a-chó͘","used for any great-grandparent"],["阿祖","a-zou","less certain; varies"]],
+  ["gg:2","Dad's grandmother",["太奶奶","","tàinǎinai"],["太婆","taai3 po4","some families 太嫲 taai3 maa4"],["阿祖","a-chó͘"],["阿祖","a-zou"]],
+  ["gg:3","Mum's grandfather",["太外公","","tàiwàigōng"],["太公","taai3 gung1"],["阿祖","a-chó͘"],["阿祖","a-zou"]],
+  ["gg:4","Mum's grandmother",["太外婆","","tàiwàipó"],["太婆","taai3 po4"],["阿祖","a-chó͘"],["阿祖","a-zou"]],
+  ["gg:5","Great-grandchild",["曾孙","曾孫","zēngsūn"],["曾孫","zang1 syun1"],["曾孫","chan-sun"],["—",""]],
+ ]],
+ ["Parents",[
+  ["baba","Father",null,["爸爸","baa4 baa1","casual 老豆 lou5 dau6"],["阿爸","a-pa"],["阿爸","a-ba"]],
+  ["mama","Mother",null,["媽媽","maa4 maa1","casual 老母 lou5 mou2"],["阿母","a-bú"],["阿母","a-bhou","traditionally 阿姨 / 阿嬸"]],
+ ]],
+ ["Father's side",[
+  ["bobo","Dad's older brother",null,["伯父","baak3 fu2","also 阿伯 aa3 baak3"],["阿伯","a-peh"],["阿伯","a-beh"]],
+  ["bobo:sp","his wife",["伯母","","bómǔ"],["伯娘","baak3 noeng4"],["阿姆","a-ḿ"],["阿姆","a-m"]],
+  ["shushu","Dad's younger brother",null,["阿叔","aa3 suk1","also 叔叔 suk1 suk1"],["阿叔","a-chek"],["阿叔","a-zek"]],
+  ["shushu:sp","his wife",["婶婶","嬸嬸","shěnshen"],["阿嬸","aa3 sam2","also 嬸嬸 sam2 sam2"],["阿嬸","a-chím"],["阿嬸","a-zim"]],
+  ["gugu","Dad's sister",null,["姑媽","gu1 maa1","older; younger is 姑姐 gu1 ze1"],["阿姑","a-ko͘"],["阿姑","a-gou"]],
+  ["gugu:sp","her husband",["姑父","","gūfu"],["姑丈","gu1 zoeng2"],["姑丈","ko͘-tiūⁿ"],["姑丈","gou-dion"]],
+ ]],
+ ["Mother's side",[
+  ["jiujiu","Mum's brother",null,["舅父","kau5 fu2","also 阿舅 aa3 kau5"],["阿舅","a-kū"],["阿舅","a-gu"]],
+  ["jiujiu:sp","his wife",["舅妈","舅媽","jiùmā"],["妗母","kam5 mou5","also 舅母"],["阿妗","a-kīm"],["阿妗","a-gim"]],
+  ["yima","Mum's older sister",null,["姨媽","ji4 maa1"],["阿姨","a-î","birth order: 大姨 tōa-î"],["阿姨","a-i"]],
+  ["xiaoyi","Mum's younger sister",null,["阿姨","aa3 ji1","also 姨仔 ji1 zai2"],["阿姨","a-î","youngest: 細姨 sè-î"],["阿姨","a-i"]],
+  ["yima:sp","her husband",["姨父","","yífu"],["姨丈","ji4 zoeng2"],["姨丈","î-tiūⁿ"],["姨丈","i-dion"]],
+ ]],
+ ["Siblings",[
+  ["gege","Older brother",null,["大佬","daai6 lou2","also 哥哥 go4 go1"],["阿兄","a-hiaⁿ"],["阿兄","a-hian"]],
+  ["gege:sp","his wife",["嫂子","","sǎozi"],["阿嫂","aa3 sou2"],["阿嫂","a-só"],["阿嫂","a-so"]],
+  ["jiejie","Older sister",null,["家姐","gaa1 ze1"],["阿姊","a-chí"],["阿姐","a-ze"]],
+  ["jiejie:sp","her husband",["姐夫","","jiěfu"],["姐夫","ze2 fu1"],["姊夫","chí-hu"],["姐夫","ze-hu"]],
+  ["didi","Younger brother",null,["細佬","sai3 lou2"],["小弟","sió-tī"],["阿弟","a-di"]],
+  ["meimei","Younger sister",null,["細妹","sai3 mui2","also 妹妹 mui4 mui2"],["小妹","sió-mōe"],["阿妹","a-mue"]],
+ ]],
+ ["Cousins",[
+  ["mbg","Older male cousin (表)",null,["表哥","biu2 go1"],["表兄","piáu-hiaⁿ"],["表兄","biou-hian"]],
+  ["mbj","Older female cousin (表)",null,["表姐","biu2 ze2"],["表姊","piáu-chí"],["表姐","biou-ze"]],
+  ["mbd","Younger male cousin (表)",null,["表弟","biu2 dai6"],["表小弟","piáu-sió-tī"],["表弟","biou-di"]],
+  ["mbm","Younger female cousin (表)",null,["表妹","biu2 mui2"],["表小妹","piáu-sió-mōe"],["表妹","biou-mue"]],
+ ]],
+ ["Children and grandchildren",[
+  ["erzi","Son",null,["仔","zai2"],["囝","kiáⁿ"],["囝","gian"]],
+  ["nver","Daughter",null,["女","neoi2"],["查某囝","cha-bó͘-kiáⁿ"],["姿娘囝","zu-nie-gian"]],
+  ["zhizi","Brother's son",null,["姪仔","zat6 zai2"],["孫仔","sun-á","literary 姪 ti̍t"],["—",""]],
+  ["waisheng","Sister's son",null,["外甥","ngoi6 saang1"],["外甥","gōe-seng"],["—",""]],
+  ["sunzi","Grandchild (son's)",null,["孫仔","syun1 zai2","granddaughter 孫女 syun1 neoi2"],["孫","sun"],["孫","sung"]],
+  ["waisun","Grandchild (daughter's)",null,["外孫","ngoi6 syun1"],["外孫","gōa-sun"],["外孫","ghua-sung"]],
+ ]],
+ ["In-laws",[
+  ["il:wf","Wife's father",["岳父","","yuèfù"],["外父","ngoi6 fu2"],["丈人","tiūⁿ-lâng"],["丈人","dion-nang"]],
+  ["il:wm","Wife's mother",["岳母","","yuèmǔ"],["外母","ngoi6 mou2"],["丈姆","tiūⁿ-ḿ"],["丈姆","dion-m"]],
+  ["il:hf","Husband's father",["公公","","gōnggong"],["老爺","lou5 je4"],["大官","ta-koaⁿ"],["大官","dua-guan"]],
+  ["il:hm","Husband's mother",["婆婆","","pópo"],["奶奶","naai4 naai2"],["大家","ta-ke"],["大家","dua-ge"]],
+ ]],
+];
+const DMAP={}; DG.forEach(([,rows])=>rows.forEach(r=>{DMAP[r[0]]=r;}));
+let dsel="All";
+const dc = d => d[0]==="—" ? `<span class="pyi">—</span>` : `<span class="zhi">${esc(d[0])}</span> <span class="pyi">${esc(d[1])}</span>${d[2]?`<span class="alt">${esc(d[2])}</span>`:""}`;
+const w = a => `<span class="zhi">${esc(zf(a))}</span> <span class="pyi">${a[2]}</span>`;
+function tables(){
+  document.getElementById("inlaws").innerHTML=INLAW.map(([r,a,b])=>`<tr><td>${r}</td><td>${w(a)}</td><td>${w(b)}</td></tr>`).join("")+
+    `<tr><td colspan="3" style="color:var(--muted);font-size:13px">Face to face, both spouses usually call their parents-in-law 爸 and ${tx("妈")}. Colloquially the wife's parents are 丈人 zhàngren and 丈母娘 zhàngmuniáng. Note 伯 is read bǎi in 大伯子.</td></tr>`;
+  document.getElementById("further").innerHTML=FURTHER.map(([a,r])=>`<tr><td>${w(a)}</td><td>${tx(r)}</td></tr>`).join("");
+  const fl=document.getElementById("dfilter");
+  fl.innerHTML=["All",...DG.map(g=>g[0])].map(g=>`<button aria-pressed="${g===dsel}" data-g="${g}">${g}</button>`).join("");
+  fl.querySelectorAll("button").forEach(b=>b.onclick=()=>{dsel=b.dataset.g;tables();});
+  document.getElementById("dialect").innerHTML=DG.filter(g=>dsel==="All"||g[0]===dsel).map(([g,rows])=>
+    `<tr class="grp"><td colspan="5">${g}</td></tr>`+rows.map(([k,rel,m,c,h,t])=>{
+      const id=k.split(":")[0], mm=m||[P[k].zh,P[k].t||"",P[k].py];
+      return `<tr class="row${k===sel?" cur":""}" data-id="${P[id]?id:""}"><td>${rel}</td><td>${w(mm)}</td><td>${dc(c)}</td><td>${dc(h)}</td><td>${dc(t)}</td></tr>`;}).join("")).join("");
+  document.querySelectorAll(".dtable tr.row").forEach(r=>r.onclick=()=>{if(!r.dataset.id)return;sel=r.dataset.id;mark();detail();tables();document.getElementById("detail").scrollIntoView({behavior:"smooth",block:"start"});});
+  ["inlaws","further","dialect"].forEach(i=>annotate(document.getElementById(i)));
+  setTimeout(()=>annotate(document.getElementById("list")));
+  const seen=new Set();
+  document.getElementById("list").innerHTML=C.flatMap(c=>c.cells).filter(i=>i!=="wo").map(i=>{
+    const p=P[i];return `<tr><td><span class="zhi nopy">${esc(z(p))}</span></td><td class="pyi">${p.py}</td><td>${esc(p.rel)}${p.spouse?` · spouse ${esc(zf(p.spouse))}`:""}</td></tr>`;}).join("");
+}
+
+function fit(){
+  const st=document.getElementById("stage"), sz=document.getElementById("sizer"), cv=document.getElementById("canvas");
+  const s=Math.max(.6,Math.min(1,st.clientWidth/W));
+  cv.style.transform=`scale(${s})`; sz.style.width=W*s+"px"; sz.style.height=H*s+"px";
+}
+window.addEventListener("resize",fit);
+function setScript(t){trad=t;document.getElementById("b-simp").setAttribute("aria-pressed",!t);document.getElementById("b-trad").setAttribute("aria-pressed",t);render();try{localStorage.setItem("script",t?"t":"s")}catch(e){}}
+document.getElementById("b-simp").onclick=()=>setScript(false);
+document.getElementById("b-trad").onclick=()=>setScript(true);
+try{trad=localStorage.getItem("script")==="t"}catch(e){}
+function setPin(on){document.body.classList.toggle("nopin",!on);document.getElementById("b-pyon").setAttribute("aria-pressed",on);document.getElementById("b-pyoff").setAttribute("aria-pressed",!on);try{localStorage.setItem("pin",on?"1":"0")}catch(e){}}
+document.getElementById("b-pyon").onclick=()=>setPin(true);
+document.getElementById("b-pyoff").onclick=()=>setPin(false);
+document.querySelectorAll("header,.legend,ol.rules,.traps,section.panel > p").forEach(annotate);
+try{setPin(localStorage.getItem("pin")!=="0")}catch(e){}
+setScript(trad);
+</script>
+</body>
+</html>
