@@ -1,0 +1,29 @@
+title: sbremer
+description: A small showcase of mixed work.
+url: "https://sbremer.github.io"
+baseurl: ""
+
+theme: minima
+
+# Pages shown in the top navigation bar
+header_pages:
+  - projects.md
+  - about.md
+
+# Each Markdown file in _projects/ becomes a page at /projects/<name>/
+collections:
+  projects:
+    output: true
+    permalink: /projects/:name/
+
+defaults:
+  - scope:
+      path: ""
+      type: projects
+    values:
+      layout: page
+
+exclude:
+  - README.md
+  - Gemfile
+  - Gemfile.lock
