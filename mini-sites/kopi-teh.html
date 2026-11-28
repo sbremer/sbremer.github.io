@@ -49,6 +49,8 @@ legend{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:upperca
 .pills input:checked + span em{color:inherit;opacity:.85}
 .pills input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
 .pills label:hover span{border-color:var(--muted)}
+.pills input:disabled{cursor:not-allowed}
+.pills input:disabled + span{opacity:.4}
 
 .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;position:sticky;top:16px}
 @media (max-width:820px){.card{position:static}}
@@ -98,15 +100,13 @@ footer p{margin:0 0 8px}
       <p class="english" id="english"></p>
       <div class="actions">
         <button type="button" id="copy">Copy</button>
+        <button type="button" id="link">Copy link</button>
         <button type="button" id="speak">Say it aloud</button>
         <button type="button" id="random">Surprise me</button>
         <button type="button" id="reset">Reset</button>
       </div>
       <p class="note" id="note" hidden></p>
-      <div class="alias" id="alias" hidden>
-        <span class="hz" lang="zh-Hant">鴛鴦</span>
-        <div>Also called <b>Yuan Yang</b> (Mandarin <i>yuānyāng</i>). In <b>Cantonese</b>, as in Hong Kong and Malaysia: <b lang="yue">“Yin-yeung”</b> <code>jyun1 joeng1</code>. Named after mandarin ducks, which always come in pairs.</div>
-      </div>
+      <div class="alias" id="info" hidden></div>
       <svg class="sketch" id="sketch" viewBox="0 0 260 250" role="img" aria-label="Sketch of the drink"></svg>
       <ul class="parts" id="parts"></ul>
     </section>
@@ -116,6 +116,7 @@ footer p{margin:0 0 8px}
     <h2>A few notes</h2>
     <p>Plain <b>Kopi</b> or <b>Teh</b> comes with sweetened condensed milk, so it's already sweet. <b>C</b> (from Hainanese, often linked to the Carnation brand) swaps in evaporated milk, and <b>O</b> means no milk at all.</p>
     <p><b>Cham</b> (Hokkien for "mix") is coffee and tea in one cup. It's also known as <b>Yuan Yang</b> (鸳鸯), or <i>yin-yeung</i> in Cantonese, after the mandarin ducks that are always seen as a pair.</p>
+    <p><b>Teh Halia</b> is tea brewed with fresh ginger (<i>halia</i> is Malay for ginger). <b>Milo</b>, the malted chocolate drink, is ordered with the same words: Milo-O, Milo Peng, Milo Gao and so on. Pile extra Milo powder on an iced Milo and it becomes a <b>Milo Dinosaur</b>.</p>
     <p>Most of the words are Hokkien: <i>gao</i> thick, <i>po</i> thin, <i>siew dai</i> less sweet, <i>gah dai</i> more sweet, <i>peng</i> ice, <i>ta pao</i> takeaway. <i>Kosong</i> is Malay for "zero". <i>Di lo</i> means straight from the brewing sock with no water added.</p>
     <p>Usage varies between stalls, and uncles may order the words differently. They'll understand you either way.</p>
   </footer>
@@ -127,6 +128,8 @@ const OPTIONS = {
     {v:"kopi", word:"Kopi", em:"coffee"},
     {v:"teh", word:"Teh", em:"tea"},
     {v:"cham", word:"Cham", em:"coffee + tea"},
+    {v:"halia", word:"Teh Halia", em:"ginger tea"},
+    {v:"milo", word:"Milo", em:"malted chocolate"},
   ],
   milk: [
     {v:"condensed", word:"Default", em:"condensed milk"},
@@ -175,20 +178,31 @@ function syncForm(){
   for (const g in state) form.querySelector(`input[name="${g}"][value="${state[g]}"]`).checked = true;
 }
 
+// Fix combinations that don't exist. `changed` is the group the user just picked, if any.
+function normalize(changed){
+  let note = "";
+  // Condensed milk is the sweetener, so "kosong" with it means evaporated milk instead.
+  if (state.milk === "condensed" && state.sugar === "kosong") {
+    if (changed === "milk") {
+      state.sugar = "siewdai";
+      note = "Condensed milk is always sweet, so Kosong isn't possible. Switched to Siew Dai (less condensed milk).";
+    } else {
+      state.milk = "c";
+      if (changed) note = "Condensed milk is what sweetens the plain drink, so there's no unsweetened version. Kosong with milk means evaporated milk (C).";
+    }
+  }
+  // Di Lo is about the coffee/tea sock, which Milo doesn't go through.
+  if (state.base === "milo" && state.strength === "dilo") {
+    state.strength = "gao";
+    if (changed) note = "Di Lo means straight from the coffee or tea sock, so it doesn't apply to Milo. Switched to Gao (extra Milo).";
+  }
+  return note;
+}
+
 form.addEventListener("change", e => {
   const {name, value} = e.target;
   state[name] = value;
-  let note = "";
-  // Condensed milk is the sweetener, so "kosong" with it means evaporated milk instead.
-  if (name === "sugar" && value === "kosong" && state.milk === "condensed") {
-    state.milk = "c";
-    note = "Condensed milk is what sweetens a plain kopi or teh, so there's no unsweetened version. Kosong with milk means evaporated milk (C).";
-  }
-  if (name === "milk" && value === "condensed" && state.sugar === "kosong") {
-    state.sugar = "siewdai";
-    note = "Condensed milk is always sweet, so Kosong isn't possible. Switched to Siew Dai (less condensed milk).";
-  }
-  showNote(note);
+  showNote(normalize(name));
   syncForm();
   render();
 });
@@ -196,10 +210,11 @@ form.addEventListener("change", e => {
 function showNote(t){ const n=$("note"); n.textContent=t; n.hidden=!t; }
 
 function buildPhrase(s){
-  let p = {kopi:"Kopi", teh:"Teh", cham:"Cham"}[s.base];
+  let p = {kopi:"Kopi", teh:"Teh", halia:"Teh", cham:"Cham", milo:"Milo"}[s.base];
   if (s.milk === "c") p += "-C";
   if (s.milk === "o") p += "-O";
   const words = [p];
+  if (s.base === "halia") words.push("Halia");
   if (s.strength === "gao") words.push("Gao");
   if (s.strength === "po") words.push("Po");
   if (s.strength === "dilo") words.push("Di Lo");
@@ -213,27 +228,31 @@ function buildPhrase(s){
 }
 
 function buildEnglish(s){
-  const drink = {kopi:"coffee", teh:"tea", cham:"coffee and tea mixed"}[s.base];
+  const drink = {kopi:"coffee", teh:"tea", halia:"ginger tea", cham:"coffee and tea mixed", milo:"Milo"}[s.base];
+  const milo = s.base === "milo";
   const bits = [];
   bits.push((s.temp === "peng" ? "Iced " : "Hot ") + drink);
-  if (s.strength === "gao") bits.push("brewed strong");
-  if (s.strength === "po") bits.push("brewed weak");
+  if (s.strength === "gao") bits.push(milo ? "made thick with extra Milo" : "brewed strong");
+  if (s.strength === "po") bits.push(milo ? "made thin" : "brewed weak");
   if (s.strength === "dilo") bits.push("extra strong with no water added");
   const sweet = {normal:"", siewdai:"less", gahdai:"extra", kosong:"no"}[s.sugar];
   if (s.milk === "condensed") bits.push(sweet ? `with ${sweet} condensed milk` : "with condensed milk");
   if (s.milk === "c") bits.push("with evaporated milk" + (sweet ? ` and ${sweet} sugar` : " and sugar"));
-  if (s.milk === "o") bits.push(s.sugar === "kosong" ? "black, no sugar" : "black" + (sweet ? ` with ${sweet} sugar` : " with sugar"));
+  const noMilk = milo ? "no milk" : "black";
+  if (s.milk === "o") bits.push(s.sugar === "kosong" ? `${noMilk}, no sugar` : `${noMilk}, with ${sweet ? sweet + " " : ""}sugar`);
   let t = bits.join(", ");
   t += s.where === "tapao" ? ", to take away." : ".";
   return t;
 }
 
 function buildParts(s){
-  const parts = [{kopi:["Kopi","coffee (Malay)"], teh:["Teh","tea (Hokkien)"], cham:["Cham","coffee + tea mix (Hokkien)"]}[s.base]];
+  const parts = [{kopi:["Kopi","coffee (Malay)"], teh:["Teh","tea (Hokkien)"], halia:["Teh","tea (Hokkien)"],
+    cham:["Cham","coffee + tea mix (Hokkien)"], milo:["Milo","malted chocolate drink"]}[s.base]];
   if (s.milk === "condensed") parts.push(["—", "condensed milk by default"]);
   if (s.milk === "c") parts.push(["C", "evaporated milk"]);
-  if (s.milk === "o") parts.push(["O", "black, no milk"]);
-  if (s.strength === "gao") parts.push(["Gao", "thick / strong"]);
+  if (s.milk === "o") parts.push(["O", s.base === "milo" ? "no milk" : "black, no milk"]);
+  if (s.base === "halia") parts.push(["Halia", "ginger (Malay)"]);
+  if (s.strength === "gao") parts.push(["Gao", s.base === "milo" ? "thick, extra Milo" : "thick / strong"]);
   if (s.strength === "po") parts.push(["Po", "thin / weak"]);
   if (s.strength === "dilo") parts.push(["Di Lo", "no water added"]);
   if (s.sugar === "siewdai") parts.push(["Siew Dai", "less sweet"]);
@@ -252,6 +271,8 @@ function liquidColor(s){
     kopi:{o:"#2B1A10", c:"#7A4E2E", condensed:"#8E5F3A"},
     teh:{o:"#9A4612", c:"#B8743F", condensed:"#C48A57"},
     cham:{o:"#5E3011", c:"#9A6236", condensed:"#A97548"},
+    halia:{o:"#A8581C", c:"#C28642", condensed:"#CB975A"},
+    milo:{o:"#4A2C1C", c:"#7E5139", condensed:"#8C5E45"},
   }[s.base][s.milk];
   let col = base;
   if (s.strength === "gao") col = mix(col, "#120A05", .22);
@@ -321,11 +342,26 @@ function drawCup(g, s, col){
     el("path", {fill:"none", stroke:"#F3E6D2", "stroke-width":2.5, "stroke-linecap":"round", opacity:.85,
       d:"M104 102 c10 -6 26 6 40 0 c8 -4 16 -2 20 2"}, g);
   }
+  if (s.base === "halia") ginger(g, 150, 98);
+  if (s.base === "milo") miloPowder(g, 130, 101, 46, 7);
   // spoon on saucer
   el("path", {...STROKE, fill:"var(--porcelain)", d:"M52 214 L92 200"}, g);
   el("ellipse", {...STROKE, fill:"var(--porcelain)", cx:44, cy:217, rx:10, ry:6, transform:"rotate(-20 44 217)"}, g);
   sugarMarks(g, s, 170, 202);
   steam(g, 130, 82);
+}
+
+function ginger(g, x, y){
+  // a thin slice of ginger floating on top
+  el("path", {...STROKE, "stroke-width":1.6, fill:"#E8C66A", d:`M${x-11} ${y} c2 -6 10 -7 15 -4 c6 -3 10 2 7 6 c-3 5 -16 6 -22 -2 Z`}, g);
+  el("path", {fill:"none", stroke:"#B08A2E", "stroke-width":1, d:`M${x-6} ${y-1} q5 2 10 -1`}, g);
+}
+function miloPowder(g, cx, cy, rx, ry){
+  // undissolved Milo powder specks on the surface
+  for (let i = 0; i < 18; i++) {
+    const a = i * 2.4, r = Math.sqrt((i + .5) / 18);
+    el("circle", {cx:cx + Math.cos(a)*r*rx, cy:cy + Math.sin(a)*r*ry, r:1.6, fill:"#3A2216", opacity:.75}, g);
+  }
 }
 
 function iceCubes(g, positions){
@@ -348,6 +384,7 @@ function drawGlass(g, defs, s, col){
   if (s.milk === "c") {
     el("path", {d:"M80 66 q20 18 40 4 t50 10", fill:"none", stroke:"#F3E6D2", "stroke-width":4, opacity:.8}, inner);
   }
+  if (s.base === "halia") ginger(inner, 112, 132);
   iceCubes(inner, [[88,58,-12],[124,54,8],[152,62,-4],[104,88,14],[140,92,-10]]);
   // straw
   el("path", {...STROKE, "stroke-width":7, stroke:"var(--sketch)", d:"M150 214 L176 12"}, g);
@@ -379,21 +416,55 @@ function drawBag(g, defs, s, col){
   if (s.temp === "hot") steam(g, 130, 34);
 }
 
+// ---------- extra info per drink ----------
+const INFO = {
+  cham: () => `<span class="hz" lang="zh-Hant">鴛鴦</span><div>Also called <b>Yuan Yang</b> (Mandarin <i>yuānyāng</i>). In <b>Cantonese</b>, as in Hong Kong and Malaysia: <b lang="yue">“Yin-yeung”</b> <code>jyun1 joeng1</code>. Named after mandarin ducks, which always come in pairs.</div>`,
+  halia: () => `<span class="hz" lang="zh-Hans">姜茶</span><div><b>Halia</b> is Malay for ginger. The tea is brewed with fresh ginger, which gives it a spicy kick. It's a staple at Malay and Indian-Muslim stalls, where it's sometimes pulled like teh tarik.</div>`,
+  milo: s => s.temp === "peng"
+    ? `<div><b>Tip:</b> ask for a <b>Milo Dinosaur</b> and you'll get iced Milo with a heap of extra Milo powder spooned on top.</div>`
+    : `<div><b>Milo</b> is a malted chocolate drink, ordered with the same words as kopi and teh. Di Lo doesn't apply, since Milo isn't brewed in a sock.</div>`,
+};
+
+// ---------- shareable link (state lives in the URL hash) ----------
+function writeHash(){
+  const p = new URLSearchParams();
+  for (const k in DEFAULTS) if (state[k] !== DEFAULTS[k]) p.set(k, state[k]);
+  const h = p.toString();
+  if (h !== location.hash.slice(1)) history.replaceState(null, "", h ? "#" + h : location.pathname + location.search);
+}
+function readHash(){
+  const p = new URLSearchParams(location.hash.slice(1));
+  state = {...DEFAULTS};
+  for (const k in DEFAULTS) {
+    const v = p.get(k);
+    if (v && OPTIONS[k].some(o => o.v === v)) state[k] = v;
+  }
+  normalize();
+}
+window.addEventListener("hashchange", () => { readHash(); showNote(""); syncForm(); render(); });
+
 // ---------- render ----------
 function render(){
   const p = buildPhrase(state);
   $("phrase").textContent = p;
   $("english").textContent = buildEnglish(state);
-  $("alias").hidden = state.base !== "cham";
+  const info = INFO[state.base] && INFO[state.base](state);
+  $("info").innerHTML = info || "";
+  $("info").hidden = !info;
+  form.querySelector('input[name="strength"][value="dilo"]').disabled = state.base === "milo";
+  writeHash();
   $("parts").innerHTML = buildParts(state).map(([w,m]) => `<li><code>${w}</code>${m}</li>`).join("");
   drawSketch(state);
 }
 
-$("copy").addEventListener("click", async e => {
-  try { await navigator.clipboard.writeText(buildPhrase(state)); e.target.textContent = "Copied"; }
-  catch { e.target.textContent = "Copy failed"; }
-  setTimeout(() => e.target.textContent = "Copy", 1400);
-});
+async function copyText(btn, text){
+  const label = btn.dataset.label ||= btn.textContent;
+  try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Copy failed"; }
+  setTimeout(() => btn.textContent = label, 1400);
+}
+$("copy").addEventListener("click", e => copyText(e.currentTarget, buildPhrase(state)));
+$("link").addEventListener("click", e => copyText(e.currentTarget, location.href));
 $("speak").addEventListener("click", () => {
   if (!("speechSynthesis" in window)) return;
   speechSynthesis.cancel();
@@ -404,11 +475,12 @@ $("speak").addEventListener("click", () => {
 if (!("speechSynthesis" in window)) $("speak").hidden = true;
 $("random").addEventListener("click", () => {
   for (const g in OPTIONS) state[g] = OPTIONS[g][Math.floor(Math.random()*OPTIONS[g].length)].v;
-  if (state.milk === "condensed" && state.sugar === "kosong") state.milk = "c";
+  normalize();
   showNote(""); syncForm(); render();
 });
 $("reset").addEventListener("click", () => { state = {...DEFAULTS}; showNote(""); syncForm(); render(); });
 
+readHash();
 syncForm();
 render();
 </script>
