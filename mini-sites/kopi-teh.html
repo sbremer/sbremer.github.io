@@ -62,6 +62,8 @@ legend{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:upperca
 .actions button:hover{border-color:var(--muted)}
 .note{background:var(--note-soft);color:var(--note);border-radius:10px;padding:8px 12px;font-size:13px;margin:0 0 12px}
 .note[hidden]{display:none}
+.hint{font-size:13px;color:var(--muted);border-left:3px solid var(--line);padding:2px 0 2px 10px;margin:0 0 12px}
+.hint[hidden]{display:none}
 .alias{display:flex;gap:14px;align-items:center;border:1px dashed var(--line);border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:13px;color:var(--muted)}
 .alias[hidden]{display:none}
 .alias .hz{white-space:nowrap;flex:none;font-family:"Noto Serif SC","Songti SC",serif;font-size:30px;font-weight:700;color:var(--ink);line-height:1}
@@ -106,6 +108,7 @@ footer p{margin:0 0 8px}
         <button type="button" id="reset">Reset</button>
       </div>
       <p class="note" id="note" hidden></p>
+      <p class="hint" id="dilo-hint" hidden><b>Heads up:</b> Di Lo is less common than the other terms. Not every stall uses it, and some read it differently, so you may need to explain: "very strong, no water added". "Gao Gao" (extra thick) is a safer fallback.</p>
       <div class="alias" id="info" hidden></div>
       <svg class="sketch" id="sketch" viewBox="0 0 260 250" role="img" aria-label="Sketch of the drink"></svg>
       <ul class="parts" id="parts"></ul>
@@ -117,7 +120,7 @@ footer p{margin:0 0 8px}
     <p>Plain <b>Kopi</b> or <b>Teh</b> comes with sweetened condensed milk, so it's already sweet. <b>C</b> (from Hainanese, often linked to the Carnation brand) swaps in evaporated milk, and <b>O</b> means no milk at all.</p>
     <p><b>Cham</b> (Hokkien for "mix") is coffee and tea in one cup. It's also known as <b>Yuan Yang</b> (鸳鸯), or <i>yin-yeung</i> in Cantonese, after the mandarin ducks that are always seen as a pair.</p>
     <p><b>Teh Halia</b> is tea brewed with fresh ginger (<i>halia</i> is Malay for ginger). <b>Milo</b>, the malted chocolate drink, is ordered with the same words: Milo-O, Milo Peng, Milo Gao and so on. Pile extra Milo powder on an iced Milo and it becomes a <b>Milo Dinosaur</b>.</p>
-    <p>Most of the words are Hokkien: <i>gao</i> thick, <i>po</i> thin, <i>siew dai</i> less sweet, <i>gah dai</i> more sweet, <i>peng</i> ice, <i>ta pao</i> takeaway. <i>Kosong</i> is Malay for "zero". <i>Di lo</i> means straight from the brewing sock with no water added.</p>
+    <p>Most of the words are Hokkien: <i>gao</i> thick, <i>po</i> thin, <i>siew dai</i> less sweet, <i>gah dai</i> more sweet, <i>peng</i> ice, <i>ta pao</i> takeaway. <i>Kosong</i> is Malay for "zero". <i>Di lo</i> means straight from the brewing sock with no water added. It's much less common than the other terms: not every stall knows it, and usage varies, so be ready to explain or ask for <i>gao gao</i> instead.</p>
     <p>Usage varies between stalls, and uncles may order the words differently. They'll understand you either way.</p>
   </footer>
 </div>
@@ -140,7 +143,7 @@ const OPTIONS = {
     {v:"normal", word:"Normal", em:"standard"},
     {v:"gao", word:"Gao", em:"stronger"},
     {v:"po", word:"Po", em:"weaker"},
-    {v:"dilo", word:"Di Lo", em:"undiluted"},
+    {v:"dilo", word:"Di Lo", em:"undiluted, rare"},
   ],
   sugar: [
     {v:"normal", word:"Normal", em:"standard"},
@@ -254,7 +257,7 @@ function buildParts(s){
   if (s.base === "halia") parts.push(["Halia", "ginger (Malay)"]);
   if (s.strength === "gao") parts.push(["Gao", s.base === "milo" ? "thick, extra Milo" : "thick / strong"]);
   if (s.strength === "po") parts.push(["Po", "thin / weak"]);
-  if (s.strength === "dilo") parts.push(["Di Lo", "no water added"]);
+  if (s.strength === "dilo") parts.push(["Di Lo", "no water added (less common)"]);
   if (s.sugar === "siewdai") parts.push(["Siew Dai", "less sweet"]);
   if (s.sugar === "gahdai") parts.push(["Gah Dai", "more sweet"]);
   if (s.sugar === "kosong") parts.push(["Kosong", "zero sugar"]);
@@ -452,6 +455,7 @@ function render(){
   $("info").innerHTML = info || "";
   $("info").hidden = !info;
   form.querySelector('input[name="strength"][value="dilo"]').disabled = state.base === "milo";
+  $("dilo-hint").hidden = state.strength !== "dilo";
   writeHash();
   $("parts").innerHTML = buildParts(state).map(([w,m]) => `<li><code>${w}</code>${m}</li>`).join("");
   drawSketch(state);
