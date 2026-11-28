@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Build a Singapore kopitiam order: pick coffee or tea, milk, strength, sweetness and ice, and get the phrase to say plus a sketch of the drink.">
+<meta name="description" content="Build a Singapore kopitiam order: pick coffee or tea, milk, strength, sweetness and ice, and get the phrase to say plus a diagram of the drink.">
 <title>Kopi &amp; Teh Order</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap">
@@ -11,7 +11,7 @@
 :root{
   --paper:#F6F2EA; --surface:#FFFDF8; --ink:#2A211B; --muted:#6E6258; --line:#D8CEC0; --band:#EFE8DC;
   --accent:#1F6B52; --accent-ink:#FFFFFF; --note:#8A4B14; --note-soft:#F7E7D3;
-  --sketch:#2A211B; --porcelain:#FFFFFF; --glass:rgba(220,236,240,.35); --saucer-rim:#2F7D5E;
+  --glass:rgba(200,225,232,.35);
   --serif:"Fraunces",Georgia,serif;
   --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
@@ -19,11 +19,11 @@
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --paper:#16130F; --surface:#201B16; --ink:#EFE7DC; --muted:#A99C8E; --line:#3E352C; --band:#1B1712;
   --accent:#5CC29A; --accent-ink:#0E1A14; --note:#F0B47A; --note-soft:#3A2816;
-  --sketch:#EFE7DC; --porcelain:#E9E4DC; --glass:rgba(160,200,215,.12); --saucer-rim:#5CC29A; color-scheme:dark}}
+  --glass:rgba(160,200,215,.10); color-scheme:dark}}
 :root[data-theme="dark"]{
   --paper:#16130F; --surface:#201B16; --ink:#EFE7DC; --muted:#A99C8E; --line:#3E352C; --band:#1B1712;
   --accent:#5CC29A; --accent-ink:#0E1A14; --note:#F0B47A; --note-soft:#3A2816;
-  --sketch:#EFE7DC; --porcelain:#E9E4DC; --glass:rgba(160,200,215,.12); --saucer-rim:#5CC29A; color-scheme:dark}
+  --glass:rgba(160,200,215,.10); color-scheme:dark}
 
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5}
@@ -69,7 +69,9 @@ legend{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:upperca
 .alias .hz{white-space:nowrap;flex:none;font-family:"Noto Serif SC","Songti SC",serif;font-size:30px;font-weight:700;color:var(--ink);line-height:1}
 .alias b{color:var(--ink)}
 .alias code{font-family:var(--mono)}
-svg.sketch{display:block;width:100%;max-width:320px;height:auto;margin:4px auto 10px}
+svg.diagram{display:block;width:100%;max-width:440px;height:auto;margin:4px auto 10px}
+svg.diagram .lb{font:600 12px var(--sans);fill:var(--ink)}
+svg.diagram .lb2{font:400 11px var(--sans);fill:var(--muted)}
 .parts{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
 .parts li{background:var(--band);border-radius:8px;padding:4px 10px;font-size:13px}
 .parts code{font-family:var(--mono);font-weight:500;margin-right:6px}
@@ -83,7 +85,7 @@ footer p{margin:0 0 8px}
 <div class="wrap">
   <header>
     <h1><small>Kopitiam ordering</small>Kopi &amp; Teh order builder</h1>
-    <p class="lede">Singapore coffee shops have a short code for exactly how you want your coffee or tea. Pick your options and you'll get the phrase to say at the counter, plus a sketch of what will arrive.</p>
+    <p class="lede">Singapore coffee shops have a short code for exactly how you want your coffee or tea. Pick your options and you'll get the phrase to say at the counter, plus a diagram of what's in the cup.</p>
   </header>
 
   <div class="grid">
@@ -110,7 +112,7 @@ footer p{margin:0 0 8px}
       <p class="note" id="note" hidden></p>
       <p class="hint" id="dilo-hint" hidden><b>Heads up:</b> Di Lo is less common than the other terms. Not every stall uses it, and some read it differently, so you may need to explain: "very strong, no water added". "Gao Gao" (extra thick) is a safer fallback.</p>
       <div class="alias" id="info" hidden></div>
-      <svg class="sketch" id="sketch" viewBox="0 0 260 250" role="img" aria-label="Sketch of the drink"></svg>
+      <svg class="diagram" id="diagram" viewBox="0 0 400 250" role="img" aria-label="Diagram of the drink"></svg>
       <ul class="parts" id="parts"></ul>
     </section>
   </div>
@@ -285,7 +287,7 @@ function liquidColor(s){
   return col;
 }
 
-// ---------- sketch ----------
+// ---------- cross-section diagram ----------
 const NS = "http://www.w3.org/2000/svg";
 function el(tag, attrs, parent){
   const n = document.createElementNS(NS, tag);
@@ -293,130 +295,108 @@ function el(tag, attrs, parent){
   if (parent) parent.appendChild(n);
   return n;
 }
-const STROKE = {fill:"none", stroke:"var(--sketch)", "stroke-width":2.4, "stroke-linecap":"round", "stroke-linejoin":"round"};
+const INK = {fill:"none", stroke:"var(--ink)", "stroke-width":2, "stroke-linejoin":"round", "stroke-linecap":"round"};
+const MILK = {condensed:"#F0E2C2", evap:"#E6D3B3", sugar:"#FFFFFF"};
+// Vessel outlines (front view, cut open) and the vertical extent of the liquid.
+const VESSELS = {
+  cup:  {d:"M95 96 H215 L205 200 Q203 212 191 212 H119 Q107 212 105 200 Z", top:106, bottom:212, cx:155},
+  glass:{d:"M100 40 H210 L197 226 Q196 232 189 232 H121 Q114 232 113 226 Z", top:62, bottom:232, cx:155},
+  bag:  {d:"M128 70 H182 C206 100 218 142 216 186 C214 220 192 236 155 236 C118 236 96 220 94 186 C92 142 104 100 128 70 Z", top:104, bottom:236, cx:155},
+};
 
-function drawSketch(s){
-  const svg = $("sketch");
+// Work out the layers (bottom → top) and labels for an order.
+function layersFor(s){
+  const lvl = {siewdai:0, normal:1, gahdai:2}[s.sugar];
+  const lvlWord = ["less", "normal", "extra"][lvl];
+  const layers = [];   // {h, fill, title, sub}  h = px height, null = fill the rest
+  if (s.milk !== "condensed" && s.sugar !== "kosong")
+    layers.push({h:[8,12,16][lvl], fill:MILK.sugar, title:"Sugar", sub:lvlWord + (s.sugar === "normal" ? "" : s.sugar === "siewdai" ? " · siew dai" : " · gah dai")});
+  if (s.milk === "condensed")
+    layers.push({h:[16,24,32][lvl], fill:MILK.condensed, title:"Condensed milk", sub:s.sugar === "normal" ? "sweetens the drink" : `${lvlWord} · ${s.sugar === "siewdai" ? "siew dai" : "gah dai"}`});
+  const brew = {kopi:"Coffee", teh:"Tea", halia:"Ginger tea", cham:"Coffee + tea", milo:"Milo"}[s.base];
+  const milo = s.base === "milo";
+  const strength = {
+    normal: milo ? "made with hot water" : "brewed in a sock",
+    gao: milo ? "gao · extra Milo powder" : "gao · strong, less water",
+    po: milo ? "po · thinner" : "po · weak, more water",
+    dilo: "di lo · no water added",
+  }[s.strength];
+  layers.push({h:null, fill:liquidColor({...s, milk:"o"}), title:brew, sub:strength});
+  if (s.milk === "c") layers.push({h:24, fill:MILK.evap, title:"Evaporated milk", sub:"C · unsweetened"});
+  return layers;
+}
+
+function drawDiagram(s){
+  const svg = $("diagram");
   svg.innerHTML = "";
-  const col = liquidColor(s);
+  const kind = s.where === "tapao" ? "bag" : s.temp === "peng" ? "glass" : "cup";
+  const V = VESSELS[kind];
   const defs = el("defs", {}, svg);
-  const f = el("filter", {id:"rough", x:"-5%", y:"-5%", width:"110%", height:"110%"}, defs);
-  el("feTurbulence", {type:"fractalNoise", baseFrequency:"0.035", numOctaves:"2", seed:"7", result:"n"}, f);
-  el("feDisplacementMap", {in:"SourceGraphic", in2:"n", scale:"3.2"}, f);
-  const g = el("g", {filter:"url(#rough)"}, svg);
+  const cp = el("clipPath", {id:"vesselClip"}, defs);
+  el("path", {d:V.d}, cp);
+  const inner = el("g", {"clip-path":"url(#vesselClip)"}, svg);
+  if (kind !== "cup") el("path", {d:V.d, fill:"var(--glass)"}, inner);
 
-  if (s.where === "tapao") drawBag(g, defs, s, col);
-  else if (s.temp === "peng") drawGlass(g, defs, s, col);
-  else drawCup(g, s, col);
+  // stack layers from the bottom up
+  const layers = layersFor(s);
+  const fixed = layers.reduce((n, l) => n + (l.h || 0), 0);
+  let y = V.bottom;
+  const labels = [];
+  let brewTop = V.top, brewH = 0;
+  layers.forEach((l, i) => {
+    const h = l.h ?? (V.bottom - V.top - fixed);
+    y -= h;
+    if (l.h == null) { brewTop = y; brewH = h; }
+    el("rect", {x:60, y, width:200, height:h, fill:l.fill}, inner);
+    if (i > 0) el("path", {d:`M60 ${y + h} H260`, stroke:"var(--ink)", "stroke-width":.75, "stroke-dasharray":"3 3", opacity:.6}, inner);
+    labels.push({ay:y + h/2, ax:V.cx + 30, title:l.title, sub:l.sub});
+  });
 
-  svg.setAttribute("aria-label", "Sketch: " + buildEnglish(s));
-}
-
-function steam(g, x, y){
-  for (let i = 0; i < 3; i++) {
-    const dx = x + (i-1)*18;
-    el("path", {...STROKE, "stroke-width":2, opacity:.55,
-      d:`M${dx} ${y} c-8 -10 8 -16 0 -26 c-8 -10 8 -16 0 -26`}, g);
+  // extras inside the drink
+  if (s.temp === "peng") {
+    const top = V.top + 8;
+    const cubes = [[V.cx-38, top, -10], [V.cx-2, top-4, 8], [V.cx-24, top+32, 14], [V.cx+12, top+36, -6]];
+    for (const [x, cy, r] of cubes)
+      el("rect", {x, y:cy, width:28, height:26, rx:4, fill:"rgba(255,255,255,.55)", stroke:"var(--ink)", "stroke-width":1, transform:`rotate(${r} ${x+14} ${cy+13})`}, inner);
+    labels.push({ay:top + 9, ax:V.cx + 12, title:"Ice", sub:"peng"});
   }
-}
-
-function sugarMarks(g, s, x, y){
-  // little sugar cubes on the saucer / table to hint sweetness
-  const n = {kosong:0, siewdai:1, normal:2, gahdai:3}[s.sugar];
-  if (s.milk === "condensed" || n === 0) return;
-  for (let i = 0; i < n; i++)
-    el("rect", {...STROKE, "stroke-width":1.8, fill:"var(--porcelain)", x:x+i*15, y, width:11, height:11, rx:2}, g);
-}
-
-function drawCup(g, s, col){
-  // saucer
-  el("ellipse", {...STROKE, fill:"var(--porcelain)", cx:130, cy:212, rx:100, ry:20}, g);
-  el("ellipse", {...STROKE, stroke:"var(--saucer-rim)", "stroke-width":2, cx:130, cy:212, rx:90, ry:16}, g);
-  // handle
-  el("path", {...STROKE, fill:"none", "stroke-width":9, stroke:"var(--sketch)", d:"M182 120 c34 -4 34 52 -6 52"}, g);
-  el("path", {...STROKE, fill:"none", "stroke-width":5, stroke:"var(--porcelain)", d:"M182 120 c34 -4 34 52 -6 52"}, g);
-  // cup body (thick kopitiam porcelain)
-  el("path", {...STROKE, fill:"var(--porcelain)", d:"M62 100 L198 100 C196 150 186 196 162 204 L98 204 C74 196 64 150 62 100 Z"}, g);
-  el("path", {...STROKE, stroke:"var(--saucer-rim)", "stroke-width":2, d:"M66 124 L194 124"}, g);
-  // drink surface
-  el("ellipse", {...STROKE, fill:"var(--porcelain)", cx:130, cy:100, rx:68, ry:13}, g);
-  el("ellipse", {cx:130, cy:102, rx:60, ry:9.5, fill:col, stroke:"var(--sketch)", "stroke-width":1.5}, g);
-  if (s.milk === "c") {
-    el("path", {fill:"none", stroke:"#F3E6D2", "stroke-width":2.5, "stroke-linecap":"round", opacity:.85,
-      d:"M104 102 c10 -6 26 6 40 0 c8 -4 16 -2 20 2"}, g);
+  if (s.base === "halia") {
+    const gx = V.cx - 30, gy = brewTop + brewH * .62;
+    el("path", {d:`M${gx-12} ${gy} c2 -7 11 -8 16 -4 c7 -3 11 2 8 7 c-3 5 -18 6 -24 -3 Z`, fill:"#E8C66A", stroke:"var(--ink)", "stroke-width":1}, inner);
+    labels.push({ay:gy - 2, ax:gx + 10, title:"Fresh ginger", sub:"halia"});
   }
-  if (s.base === "halia") ginger(g, 150, 98);
-  if (s.base === "milo") miloPowder(g, 130, 101, 46, 7);
-  // spoon on saucer
-  el("path", {...STROKE, fill:"var(--porcelain)", d:"M52 214 L92 200"}, g);
-  el("ellipse", {...STROKE, fill:"var(--porcelain)", cx:44, cy:217, rx:10, ry:6, transform:"rotate(-20 44 217)"}, g);
-  sugarMarks(g, s, 170, 202);
-  steam(g, 130, 82);
-}
 
-function ginger(g, x, y){
-  // a thin slice of ginger floating on top
-  el("path", {...STROKE, "stroke-width":1.6, fill:"#E8C66A", d:`M${x-11} ${y} c2 -6 10 -7 15 -4 c6 -3 10 2 7 6 c-3 5 -16 6 -22 -2 Z`}, g);
-  el("path", {fill:"none", stroke:"#B08A2E", "stroke-width":1, d:`M${x-6} ${y-1} q5 2 10 -1`}, g);
-}
-function miloPowder(g, cx, cy, rx, ry){
-  // undissolved Milo powder specks on the surface
-  for (let i = 0; i < 18; i++) {
-    const a = i * 2.4, r = Math.sqrt((i + .5) / 18);
-    el("circle", {cx:cx + Math.cos(a)*r*rx, cy:cy + Math.sin(a)*r*ry, r:1.6, fill:"#3A2216", opacity:.75}, g);
+  // vessel outline and fittings
+  el("path", {...INK, d:V.d}, svg);
+  if (kind === "cup") {
+    el("path", {...INK, d:"M211 118 H224 A20 20 0 0 1 224 158 H207"}, svg);
+    el("path", {...INK, "stroke-width":2.5, d:"M75 220 H235"}, svg);
   }
-}
-
-function iceCubes(g, positions){
-  for (const [x,y,r] of positions)
-    el("rect", {x, y, width:26, height:24, rx:5, fill:"rgba(255,255,255,.38)", stroke:"var(--sketch)", "stroke-width":1.6, transform:`rotate(${r} ${x+13} ${y+12})`}, g);
-}
-
-function drawGlass(g, defs, s, col){
-  const glass = "M70 40 L190 40 L176 220 C175 228 168 232 160 232 L100 232 C92 232 85 228 84 220 Z";
-  const cp = el("clipPath", {id:"glassClip"}, defs);
-  el("path", {d:glass}, cp);
-  const inner = el("g", {"clip-path":"url(#glassClip)"}, g);
-  el("path", {d:glass, fill:"var(--glass)"}, inner);
-  el("rect", {x:60, y:66, width:140, height:180, fill:col}, inner);
-  if (s.milk === "condensed") {
-    // the unstirred condensed milk layer at the bottom
-    el("rect", {x:60, y:208, width:140, height:30, fill:"#F4E9D4"}, inner);
-    el("path", {d:"M60 208 q20 -6 40 0 t40 0 t40 0 t20 0 V214 H60 Z", fill:mix(col,"#F4E9D4",.5)}, inner);
+  if (kind === "bag") {
+    el("path", {...INK, d:"M128 70 L136 50 H174 L182 70"}, svg);
+    el("path", {...INK, "stroke-width":1.5, d:"M140 50 C128 26 138 12 155 12 C172 12 182 26 170 50"}, svg);
   }
-  if (s.milk === "c") {
-    el("path", {d:"M80 66 q20 18 40 4 t50 10", fill:"none", stroke:"#F3E6D2", "stroke-width":4, opacity:.8}, inner);
+  if (s.sugar === "kosong") labels.push({ay:V.bottom - 4, ax:V.cx + 30, title:"No sugar", sub:"kosong"});
+  if (s.temp === "hot" && kind === "cup") {
+    const sy = 86;
+    for (const dx of [-16, 0, 16])
+      el("path", {...INK, "stroke-width":1.5, opacity:.35, d:`M${V.cx+dx} ${sy} c-6 -8 6 -12 0 -20 c-6 -8 6 -12 0 -20`}, svg);
   }
-  if (s.base === "halia") ginger(inner, 112, 132);
-  iceCubes(inner, [[88,58,-12],[124,54,8],[152,62,-4],[104,88,14],[140,92,-10]]);
-  // straw
-  el("path", {...STROKE, "stroke-width":7, stroke:"var(--sketch)", d:"M150 214 L176 12"}, g);
-  el("path", {...STROKE, "stroke-width":3.5, stroke:"#D9473A", d:"M150 214 L176 12"}, g);
-  el("path", {...STROKE, d:glass}, g);
-  el("path", {...STROKE, "stroke-width":1.6, opacity:.5, d:"M80 54 L92 200"}, g);
-}
 
-function drawBag(g, defs, s, col){
-  // plastic takeaway bag tied with a string loop
-  const bag = "M108 70 C88 90 64 140 66 186 C68 222 100 236 130 236 C160 236 192 222 194 186 C196 140 172 90 152 70 Z";
-  const cp = el("clipPath", {id:"bagClip"}, defs);
-  el("path", {d:bag}, cp);
-  const inner = el("g", {"clip-path":"url(#bagClip)"}, g);
-  el("path", {d:bag, fill:"var(--glass)"}, inner);
-  el("rect", {x:50, y:112, width:160, height:140, fill:col}, inner);
-  if (s.milk === "condensed" && s.temp === "peng")
-    el("rect", {x:50, y:214, width:160, height:30, fill:"#F4E9D4", opacity:.9}, inner);
-  if (s.temp === "peng") iceCubes(inner, [[86,118,-14],[120,112,10],[150,124,-6],[100,150,8],[136,156,-12]]);
-  el("path", {...STROKE, d:bag}, g);
-  // gathered neck + string
-  el("path", {...STROKE, d:"M108 70 L114 44 M152 70 L146 44 M114 44 L146 44"}, g);
-  el("path", {...STROKE, "stroke-width":2, d:"M110 62 L150 62"}, g);
-  el("path", {...STROKE, stroke:"#D9473A", "stroke-width":2.6, d:"M116 62 C100 30 112 6 130 6 C148 6 160 30 144 62"}, g);
-  // straw
-  el("path", {...STROKE, "stroke-width":7, stroke:"var(--sketch)", d:"M138 200 L152 18"}, g);
-  el("path", {...STROKE, "stroke-width":3.5, stroke:"#2F7D5E", d:"M138 200 L152 18"}, g);
-  el("path", {...STROKE, "stroke-width":1.6, opacity:.45, d:"M84 130 C78 160 80 190 92 210"}, g);
-  if (s.temp === "hot") steam(g, 130, 34);
+  // labels on the right, spread out so they never overlap, with elbow leader lines
+  labels.sort((a, b) => a.ay - b.ay);
+  const GAP = 32;
+  labels.forEach((l, i) => { l.ly = Math.max(l.ay, i ? labels[i-1].ly + GAP : 16); });
+  const over = labels.length ? labels.at(-1).ly - 238 : 0;
+  if (over > 0) labels.forEach(l => l.ly -= over);
+  for (let i = 1; i < labels.length; i++) labels[i].ly = Math.max(labels[i].ly, labels[i-1].ly + GAP);
+  for (const l of labels) {
+    el("circle", {cx:l.ax, cy:l.ay, r:2.5, fill:"var(--ink)"}, svg);
+    el("path", {d:`M${l.ax} ${l.ay} H250 L258 ${l.ly} H264`, fill:"none", stroke:"var(--ink)", "stroke-width":1}, svg);
+    const t = el("text", {x:270, y:l.ly - 2, class:"lb"}, svg); t.textContent = l.title;
+    const u = el("text", {x:270, y:l.ly + 12, class:"lb2"}, svg); u.textContent = l.sub;
+  }
+  svg.setAttribute("aria-label", "Diagram: " + buildEnglish(s));
 }
 
 // ---------- extra info per drink ----------
@@ -458,7 +438,7 @@ function render(){
   $("dilo-hint").hidden = state.strength !== "dilo";
   writeHash();
   $("parts").innerHTML = buildParts(state).map(([w,m]) => `<li><code>${w}</code>${m}</li>`).join("");
-  drawSketch(state);
+  drawDiagram(state);
 }
 
 async function copyText(btn, text){
