@@ -6,7 +6,7 @@
 <meta name="description" content="Build a Singapore kopitiam order: pick coffee or tea, milk, strength, sweetness and ice, and get the phrase to say plus a sketch of the drink.">
 <title>Kopi &amp; Teh Order</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap">
 <style>
 :root{
   --paper:#F6F2EA; --surface:#FFFDF8; --ink:#2A211B; --muted:#6E6258; --line:#D8CEC0; --band:#EFE8DC;
@@ -60,6 +60,11 @@ legend{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:upperca
 .actions button:hover{border-color:var(--muted)}
 .note{background:var(--note-soft);color:var(--note);border-radius:10px;padding:8px 12px;font-size:13px;margin:0 0 12px}
 .note[hidden]{display:none}
+.alias{display:flex;gap:14px;align-items:center;border:1px dashed var(--line);border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:13px;color:var(--muted)}
+.alias[hidden]{display:none}
+.alias .hz{white-space:nowrap;flex:none;font-family:"Noto Serif SC","Songti SC",serif;font-size:30px;font-weight:700;color:var(--ink);line-height:1}
+.alias b{color:var(--ink)}
+.alias code{font-family:var(--mono)}
 svg.sketch{display:block;width:100%;max-width:320px;height:auto;margin:4px auto 10px}
 .parts{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
 .parts li{background:var(--band);border-radius:8px;padding:4px 10px;font-size:13px}
@@ -98,6 +103,10 @@ footer p{margin:0 0 8px}
         <button type="button" id="reset">Reset</button>
       </div>
       <p class="note" id="note" hidden></p>
+      <div class="alias" id="alias" hidden>
+        <span class="hz" lang="zh-Hant">鴛鴦</span>
+        <div>Also called <b>Yuan Yang</b> (Mandarin <i>yuānyāng</i>). In <b>Cantonese</b>, as in Hong Kong and Malaysia: <b lang="yue">“Yin-yeung”</b> <code>jyun1 joeng1</code>. Named after mandarin ducks, which always come in pairs.</div>
+      </div>
       <svg class="sketch" id="sketch" viewBox="0 0 260 250" role="img" aria-label="Sketch of the drink"></svg>
       <ul class="parts" id="parts"></ul>
     </section>
@@ -106,6 +115,7 @@ footer p{margin:0 0 8px}
   <footer>
     <h2>A few notes</h2>
     <p>Plain <b>Kopi</b> or <b>Teh</b> comes with sweetened condensed milk, so it's already sweet. <b>C</b> (from Hainanese, often linked to the Carnation brand) swaps in evaporated milk, and <b>O</b> means no milk at all.</p>
+    <p><b>Cham</b> (Hokkien for "mix") is coffee and tea in one cup. It's also known as <b>Yuan Yang</b> (鸳鸯), or <i>yin-yeung</i> in Cantonese, after the mandarin ducks that are always seen as a pair.</p>
     <p>Most of the words are Hokkien: <i>gao</i> thick, <i>po</i> thin, <i>siew dai</i> less sweet, <i>gah dai</i> more sweet, <i>peng</i> ice, <i>ta pao</i> takeaway. <i>Kosong</i> is Malay for "zero". <i>Di lo</i> means straight from the brewing sock with no water added.</p>
     <p>Usage varies between stalls, and uncles may order the words differently. They'll understand you either way.</p>
   </footer>
@@ -116,6 +126,7 @@ const OPTIONS = {
   base: [
     {v:"kopi", word:"Kopi", em:"coffee"},
     {v:"teh", word:"Teh", em:"tea"},
+    {v:"cham", word:"Cham", em:"coffee + tea"},
   ],
   milk: [
     {v:"condensed", word:"Default", em:"condensed milk"},
@@ -185,7 +196,7 @@ form.addEventListener("change", e => {
 function showNote(t){ const n=$("note"); n.textContent=t; n.hidden=!t; }
 
 function buildPhrase(s){
-  let p = s.base === "kopi" ? "Kopi" : "Teh";
+  let p = {kopi:"Kopi", teh:"Teh", cham:"Cham"}[s.base];
   if (s.milk === "c") p += "-C";
   if (s.milk === "o") p += "-O";
   const words = [p];
@@ -202,7 +213,7 @@ function buildPhrase(s){
 }
 
 function buildEnglish(s){
-  const drink = s.base === "kopi" ? "coffee" : "tea";
+  const drink = {kopi:"coffee", teh:"tea", cham:"coffee and tea mixed"}[s.base];
   const bits = [];
   bits.push((s.temp === "peng" ? "Iced " : "Hot ") + drink);
   if (s.strength === "gao") bits.push("brewed strong");
@@ -218,7 +229,7 @@ function buildEnglish(s){
 }
 
 function buildParts(s){
-  const parts = [[s.base === "kopi" ? "Kopi" : "Teh", s.base === "kopi" ? "coffee (Malay)" : "tea (Hokkien)"]];
+  const parts = [{kopi:["Kopi","coffee (Malay)"], teh:["Teh","tea (Hokkien)"], cham:["Cham","coffee + tea mix (Hokkien)"]}[s.base]];
   if (s.milk === "condensed") parts.push(["—", "condensed milk by default"]);
   if (s.milk === "c") parts.push(["C", "evaporated milk"]);
   if (s.milk === "o") parts.push(["O", "black, no milk"]);
@@ -240,6 +251,7 @@ function liquidColor(s){
   const base = {
     kopi:{o:"#2B1A10", c:"#7A4E2E", condensed:"#8E5F3A"},
     teh:{o:"#9A4612", c:"#B8743F", condensed:"#C48A57"},
+    cham:{o:"#5E3011", c:"#9A6236", condensed:"#A97548"},
   }[s.base][s.milk];
   let col = base;
   if (s.strength === "gao") col = mix(col, "#120A05", .22);
@@ -372,6 +384,7 @@ function render(){
   const p = buildPhrase(state);
   $("phrase").textContent = p;
   $("english").textContent = buildEnglish(state);
+  $("alias").hidden = state.base !== "cham";
   $("parts").innerHTML = buildParts(state).map(([w,m]) => `<li><code>${w}</code>${m}</li>`).join("");
   drawSketch(state);
 }
